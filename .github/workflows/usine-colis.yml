@@ -1,0 +1,74 @@
+name: Usine à applications (colis chiffré)
+
+# Fabrique une appli privée sans jeton ni secret :
+# 1. la machine crée une clé à usage unique et affiche seulement sa partie publique ;
+# 2. Claude dépose le code chiffré avec cette clé (branche « colis ») ;
+# 3. la machine déchiffre (la clé privée ne quitte jamais la machine), fabrique, et rend l'APK en pièce jointe.
+# Le code n'est jamais lisible dans ce dépôt public.
+
+on:
+  workflow_dispatch:
+    inputs:
+      appli:
+        description: "Nom de l'appli (ex. youpub)"
+        required: true
+      gradle:
+        description: "Version de l'outil de fabrication"
+        default: "8.11.1"
+      tache:
+        description: "Tâche de fabrication"
+        default: "assembleRelease"
+
+permissions:
+  contents: read
+
+jobs:
+  fabriquer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Clé à usage unique
+        run: |
+          mkdir -p ~/cle && cd ~/cle
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out privee.pem 2>/dev/null
+          openssl pkey -in privee.pem -pubout -out publique.pem
+          echo "CLE-PUBLIQUE-DEBUT"; cat publique.pem; echo "CLE-PUBLIQUE-FIN"
+
+      - name: Attendre le colis chiffré
+        run: |
+          cd ~/cle
+          for i in $(seq 1 120); do
+            if curl -sSfL -o colis.tar "https://raw.githubusercontent.com/${{ github.repository }}/colis/colis-${{ github.run_id }}.tar" 2>/dev/null; then echo "Colis reçu"; break; fi
+            sleep 10
+          done
+          test -s colis.tar
+          tar xf colis.tar
+          openssl pkeyutl -decrypt -inkey privee.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in cle.bin -out cle.txt
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:cle.txt -in code.enc -out code.tgz
+          mkdir -p "$GITHUB_WORKSPACE/appli" && tar xzf code.tgz -C "$GITHUB_WORKSPACE/appli"
+          rm -f cle.txt code.tgz code.enc colis.tar privee.pem
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ inputs.gradle }}
+
+      - name: Fabrication
+        working-directory: appli
+        run: |
+          set -o pipefail
+          gradle ${{ inputs.tache }} --no-daemon --console=plain 2>&1 | tail -n 60
+          f=$(ls app/build/outputs/apk/*/*.apk | head -1)
+          mkdir -p ../sortie && cp "$f" "../sortie/${{ inputs.appli }}.apk"
+          ls -l ../sortie
+
+      - name: Rendre l'APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.appli }}-apk
+          path: sortie/${{ inputs.appli }}.apk
+          retention-days: 3
