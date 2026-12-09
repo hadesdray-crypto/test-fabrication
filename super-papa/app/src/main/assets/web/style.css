@@ -8,7 +8,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--fond); color: var(--texte); font-family: Roboto, "Noto Sans", system-ui, sans-serif; font-size: 16px; overflow-x: hidden; }
 body { min-height: 100vh; }
-#ecran { padding: 18px 16px 96px; padding: max(18px, env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom)); max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+#ecran { padding-top: 18px; padding-right: 16px; padding-bottom: 96px; padding-left: 16px; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
 h1, h2, h3, .titre { font-family: "Titre", "Roboto Condensed", "sans-serif-condensed", Roboto, sans-serif; margin: 0; }
 h1 { font-size: 32px; line-height: 1.08; font-weight: 700; overflow-wrap: anywhere; }
 h2 { font-size: 19px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; }
@@ -127,3 +127,4 @@ input[type=range] { padding: 0; min-height: 36px; background: transparent; borde
 .sans-gap .boutons > *, .sans-gap .fenetre-pied > * { margin: 4px; }
 .sans-gap .entete-actions > * + *, .sans-gap .ligne > * + *, .sans-gap .tache > * + *, .sans-gap .bouton > * + *, .sans-gap .bascule > * + *, .sans-gap .section-tete > * + * { margin-left: 10px; }
 .fichier-sur { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; }
+@supports (padding: max(1px, 2px)) { #ecran { padding-top: max(18px, env(safe-area-inset-top)); padding-bottom: calc(96px + env(safe-area-inset-bottom)); } }

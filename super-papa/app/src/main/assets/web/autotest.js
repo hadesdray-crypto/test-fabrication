@@ -62,6 +62,8 @@
     Natif.traduire("Good morning team, the meeting is tomorrow.", "en", "fr");
     attente.unshift([function () { if (!finT) { if (window.__exigerTraduction) echec("traduction trop longue"); else log("traduction non terminée (sans connexion ?)"); } }, 10]);
   }, 150000);
+  var cs = getComputedStyle(document.getElementById("ecran")); log("moteur : " + (navigator.userAgent.match(/Chrome\/[\d.]+/) || ["?"])[0] + " · marges écran " + cs.paddingLeft + " / " + cs.paddingRight + " · sans-gap=" + document.documentElement.classList.contains("sans-gap"));
+  if (parseFloat(cs.paddingLeft) < 10) echec("marges latérales absentes");
   log("DEBUT");
   setTimeout(suivant, 500);
 })();
