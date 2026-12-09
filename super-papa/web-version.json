@@ -1,0 +1,45 @@
+{
+ "code": 7,
+ "natifMin": 7,
+ "natifHash": "79cc5c97346f709eed2d51186f1dc253cdfc2aa9aa757855d2248b0e5da82f0b",
+ "changes": [
+  "Mises à jour directement dans l'appli, en quelques secondes, sans rien réinstaller (tes données sont gardées)",
+  "La barre du bas et les boutons ne passent plus jamais sous les boutons d'Android",
+  "Repas : commander sur Uber Eats, Deliveroo ou Just Eat en une touche, restaurants habituels avec ton plat, repas « livré » dans le menu, prix de la commande dans le budget",
+  "Courses : accès direct aux drives (Carrefour, E.Leclerc, Auchan, Intermarché)",
+  "Couleurs des barres d'Android assorties au thème choisi",
+  "Corrections : retards visibles sur l'accueil (tâches, échéances, actions de réunion), lecture à voix haute avec des pauses, projet retrouvé au bon endroit après enregistrement, saisie gardée en cochant une action, événements « journée entière » au bon jour, données gardées uniquement sur le téléphone"
+ ],
+ "fichiers": [
+  {
+   "nom": "app.js",
+   "sha256": "91deed4b4306390a0c4cd04307065ee3e6efa2a3a817fd925b131cdc41a0cc26",
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/6ee8c29fc94b8c0cb0e006b2804347bf403157bb/super-papa/app/src/main/assets/web/app.js"
+  },
+  {
+   "nom": "autotest.js",
+   "sha256": "7835935819c4f03b7e5b96a01e6bf2fc9a580fa93bb49c094684f9620f526b4f",
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/6ee8c29fc94b8c0cb0e006b2804347bf403157bb/super-papa/app/src/main/assets/web/autotest.js"
+  },
+  {
+   "nom": "contenu-outils.js",
+   "sha256": "ec53856e907a56b28f1e71229a0cfe645a97a32b220ee496141c6b767d729e05",
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/6ee8c29fc94b8c0cb0e006b2804347bf403157bb/super-papa/app/src/main/assets/web/contenu-outils.js"
+  },
+  {
+   "nom": "contenu-psy.js",
+   "sha256": "5224c709ff795c925c66bf162cc0e44912728a190a0cf1632027b8c36fe17093",
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/6ee8c29fc94b8c0cb0e006b2804347bf403157bb/super-papa/app/src/main/assets/web/contenu-psy.js"
+  },
+  {
+   "nom": "index.html",
+   "sha256": "a80935ddfe8150efd7de2fb4e56e967a6ba8c0a1cf5d19de885f6b44613b9484",
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/6ee8c29fc94b8c0cb0e006b2804347bf403157bb/super-papa/app/src/main/assets/web/index.html"
+  },
+  {
+   "nom": "style.css",
+   "sha256": "34a4cde1b7dcad7d71222ba25ff54b3109db9d870c384f079e6aad0e5acf0034",
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/6ee8c29fc94b8c0cb0e006b2804347bf403157bb/super-papa/app/src/main/assets/web/style.css"
+  }
+ ]
+}

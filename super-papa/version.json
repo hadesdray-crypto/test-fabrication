@@ -1,9 +1,14 @@
 {
- "code": 6,
- "nom": "1.0.6",
- "sha256": "540c6394e4072dfcb041bc53237bd31050226cfd4a30032581910e58c5a00cf3",
+ "code": 7,
+ "nom": "1.0.7",
+ "sha256": "5ac8d4439793def9638a42bd1879018a2d176ec21f9ec9a0433b4612b4219c9c",
  "changes": [
-  "Affichage soigné sur les téléphones Android plus anciens (marges et espacements des boutons)"
+  "Mises à jour directement dans l'appli, en quelques secondes, sans rien réinstaller (tes données sont gardées)",
+  "La barre du bas et les boutons ne passent plus jamais sous les boutons d'Android",
+  "Repas : commander sur Uber Eats, Deliveroo ou Just Eat en une touche, restaurants habituels avec ton plat, repas « livré » dans le menu, prix de la commande dans le budget",
+  "Courses : accès direct aux drives (Carrefour, E.Leclerc, Auchan, Intermarché)",
+  "Couleurs des barres d'Android assorties au thème choisi",
+  "Corrections : retards visibles sur l'accueil (tâches, échéances, actions de réunion), lecture à voix haute avec des pauses, projet retrouvé au bon endroit après enregistrement, saisie gardée en cochant une action, événements « journée entière » au bon jour, données gardées uniquement sur le téléphone"
  ],
- "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/super-papa-1.0.6/Super-Papa.apk"
+ "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/super-papa-1.0.7/Super-Papa.apk"
 }
