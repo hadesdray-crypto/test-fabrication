@@ -1,13 +1,9 @@
 {
- "code": 17,
- "nom": "1.0.17",
- "sha256": "1de7267915a13ae5307cacba89c708a00eb5d4c014e644ec86b411636d371a81",
+ "code": 18,
+ "nom": "1.0.18",
+ "sha256": "048c7c4f54e40a4aab51a9d17ad03e64ef4e203d2da2e314b395465ae4f22697",
  "changes": [
-  "L'Ascension : départ dans une nappe phréatique (poissons, pieuvres, algues, tortues)",
-  "À l'approche du volcan, l'eau bout, devient rouge, puis se change en lave",
-  "Stade du conduit du volcan (60 niveaux, le sol tremble), puis ÉRUPTION qui projette le personnage sur la montagne",
-  "Puis la montagne, le ciel, l'espace et le trou noir au niveau 1000",
-  "À chaque nouveau stade : la caméra recule pour montrer où on est, l'écran tremble, grand titre"
+  "Flèche retour : à l'accueil, l'appli propose de quitter."
  ],
- "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/jeux-live-1.0.17/Jeux-Live.apk"
+ "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/jeux-live-1.0.18/Jeux-Live.apk"
 }
