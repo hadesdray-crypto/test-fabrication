@@ -1,12 +1,9 @@
 {
- "code": 7,
- "nom": "1.0.7",
- "sha256": "280d53e4b19c29aac6ac968c2f3d17aefbbbceeaa40fb6764a04ee3a332bb520",
+ "code": 8,
+ "nom": "1.0.8",
+ "sha256": "a39132a7fd9085d906592fadbd09bfb57cf37aea09bb6474a0fd6ac6ba3ce120",
  "changes": [
-  "Import de fichiers : tous les fichiers peuvent être choisis (photos, PDF, fichiers texte), plus l'appareil photo",
-  "Feuille papier déjà remplie à la main : prends-la en photo (ou PDF), l'appli lit les heures, tu coches les jours et ils vont sur ta feuille",
-  "Les observations de tes feuilles sont retenues et proposées pour les prochaines feuilles",
-  "Code de Claude : peut aussi remplir directement la feuille"
+  "Flèche retour : à l'accueil, l'appli propose de quitter."
  ],
- "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/heures-sup-1.0.7/Heures-Sup.apk"
+ "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/heures-sup-1.0.8/Heures-Sup.apk"
 }
