@@ -129,3 +129,15 @@ input[type=range] { padding: 0; min-height: 36px; background: transparent; borde
 .fichier-sur { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; }
 @supports (padding: max(1px, 2px)) { #ecran { padding-top: max(18px, env(safe-area-inset-top)); padding-bottom: calc(96px + env(safe-area-inset-bottom)); } }
 .sans-gap .bouton > svg, .sans-gap .retour > svg, .sans-gap .onglet > svg { margin-right: 8px; } .sans-gap .onglet > svg { margin-right: 0; margin-bottom: 4px; }
+
+/* Icônes bijoux */
+.ligne > .corps[data-act] { cursor: pointer; }
+.ico { width: 22px; height: 22px; object-fit: contain; flex-shrink: 0; display: block; }
+.tuile .ico { width: 34px; height: 34px; }
+.rond .ico { width: 22px; height: 22px; }
+.bouton .ico { width: 22px; height: 22px; }
+.onglet .ico { width: 28px; height: 28px; opacity: .5; }
+.onglet.actif .ico { opacity: 1; }
+.etoile .ico { width: 18px; height: 18px; display: inline-block; vertical-align: -3px; }
+.rond[aria-label="Retirer des priorités"] .ico { opacity: 1; } .rond[aria-label="Mettre en priorité"] .ico { opacity: .35; }
+:root[data-theme="clair"] .ico { filter: brightness(.55) contrast(1.4); }

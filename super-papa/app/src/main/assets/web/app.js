@@ -20,14 +20,19 @@
     reglages: { voix: "", hauteur: 0.95, vitesse: 1, genre: "garcon", annonce: true, theme: "laiton" }
   };
   var D;
+  var retrouvees = false;
   function charger() {
     try { D = JSON.parse(localStorage.getItem(CLE) || "null"); } catch (e) { D = null; }
+    if (!D && N && N.derniereSauvegarde) { try { var b = N.derniereSauvegarde(); if (b) { D = JSON.parse(b); retrouvees = true; } } catch (e) { D = null; } }
     if (!D || typeof D !== "object") D = {};
     for (var k in VIDE) if (D[k] === undefined) D[k] = JSON.parse(JSON.stringify(VIDE[k]));
     for (var r in VIDE.reglages) if (D.reglages[r] === undefined) D.reglages[r] = VIDE.reglages[r];
   }
+  var derniereCopie = 0;
   function sauver() {
-    try { localStorage.setItem(CLE, JSON.stringify(D)); } catch (e) { toast("Mémoire du téléphone pleine : impossible d'enregistrer."); }
+    var js = JSON.stringify(D);
+    try { localStorage.setItem(CLE, js); } catch (e) { toast("Mémoire pleine : supprime d'anciennes traductions dans Outils > Traducteur."); }
+    var t = Date.now(); if (N && N.sauvegardeAuto && t - derniereCopie > 120000) { derniereCopie = t; try { N.sauvegardeAuto(js); } catch (e) { } }
     envoyerRappels();
   }
   charger();
@@ -57,40 +62,55 @@
   function ficheDuJour() { var l = toutesFiches(); if (!l.length) return null; var d = new Date(); return l[(d.getDate() + d.getMonth() * 31) % l.length]; }
 
   // ---------- Icônes (traits) ----------
+  // Icônes « bijoux » de la collection du propriétaire (aucune autre icône dans l'appli)
+  function ico(n) { return n ? '<img class="ico" src="bijoux/' + n + '.webp" alt="" aria-hidden="true">' : ""; }
   var I = {
-    reglages: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
-    retour: '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
-    micro: '<svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg>',
-    ecouter: '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>',
-    stop: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
-    equipe: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 21a7 7 0 0 1 14 0"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5a5 5 0 0 1 5 5"/></svg>',
-    cerveau: '<svg viewBox="0 0 24 24"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg>',
-    liste: '<svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12"/><path d="M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>',
-    note: '<svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>',
-    engrenage: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
-    calendrier: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
-    traduire: '<svg viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2M6 5c0 4 3 7 6 8M11 5c0 4-3 8-7 9"/><path d="M13 21l4-9 4 9M14.5 18h5"/></svg>',
-    avion: '<svg viewBox="0 0 24 24"><path d="M10.5 13.5L3 11l1-2 8 1 4-5a1.5 1.5 0 0 1 2 2l-4 5 1 8-2 1-2.5-7.5z"/></svg>',
-    panier: '<svg viewBox="0 0 24 24"><path d="M3 6h18l-2 10H5z"/><circle cx="8" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/></svg>',
-    assiette: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>',
-    euro: '<svg viewBox="0 0 24 24"><path d="M17 6.5A6.5 6.5 0 0 0 7 12a6.5 6.5 0 0 0 10 5.5M4 10h9M4 14h9"/></svg>',
-    ballon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 5h-5L8 10z"/></svg>',
-    dossier: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
-    cadeau: '<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="1"/><path d="M3 12h18M12 8v13M12 8c-2-4-6-4-6-1s6 1 6 1zM12 8c2-4 6-4 6-1s-6 1-6 1z"/></svg>',
-    ampoule: '<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>',
-    lien: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
-    poubelle: '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
-    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
-    etoile: '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>',
-    maj: '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>',
-    sauve: '<svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg>'
+    reglages: ico("ic-reglages"),
+    retour: ico(""),
+    micro: ico("ic-micro"),
+    ecouter: ico("ic-son"),
+    stop: ico("ic-pleine3"),
+    equipe: ico("ic2-couronne"),
+    cerveau: ico("ic-coeur"),
+    liste: ico("coche1"),
+    note: ico("ic2-crayon"),
+    engrenage: ico("ic2-puzzle"),
+    calendrier: ico("ic-agenda"),
+    traduire: ico("ic-loupe"),
+    avion: ico("ic-photo"),
+    panier: ico("ic2-panier"),
+    assiette: ico("ic-toque"),
+    euro: ico("ic2-diamant"),
+    ballon: ico("ic2-de"),
+    dossier: ico("ic2-papier"),
+    cadeau: ico("ic2-cadeau"),
+    ampoule: ico("ic2-papillon"),
+    lien: ico(""),
+    poubelle: ico("ic-fermer"),
+    plus: ico(""),
+    etoile: ico("etoile"),
+    maj: ico("ic-pleine1"),
+    sauve: ico("ic-cadenas")
   };
 
   // ---------- Navigation ----------
   var pile = []; // pages ouvertes (pour la flèche retour d'Android)
   var courant = null;
   var ONGLETS = { accueil: 1, manager: 1, projets: 1, foyer: 1, outils: 1 };
+  var modifie = false, apresConfirmation = null;
+  function garde(action) {
+    if (!modifie) { action(); return; }
+    apresConfirmation = action;
+    ouvrirFenetre("Quitter sans enregistrer ?", '<p>Tu as commencé à écrire sur cette page sans enregistrer.</p>', '<button class="bouton" data-act="fermer">Rester sur la page</button><button class="bouton danger" data-act="quitter-sans-enregistrer">Quitter sans enregistrer</button>');
+  }
+  function nettoyerVoyageVide() {
+    if (!courant || courant.page !== "voyage") return;
+    var v = trouver(D.voyages, courant.p.id);
+    if (v && !v.destination && !v.origine && !v.notes && !totalVoyage(v)) { retirer(D.voyages, v.id); sauver(); }
+  }
   function aller(page, params, remplacer) {
+    if (modifie) { garde(function () { aller(page, params, remplacer); }); return; }
+    nettoyerVoyageVide();
     Voix.taire();
     if (courant && !remplacer) pile.push(courant);
     courant = { page: page, p: params || {} };
@@ -100,6 +120,8 @@
   }
   function retour() {
     if (!$("#fenetre").hidden) { fermerFenetre(); return true; }
+    if (modifie) { garde(retour); return true; }
+    nettoyerVoyageVide();
     Voix.taire();
     if (pile.length) { courant = pile.pop(); rendre(); window.scrollTo(0, 0); return true; }
     if (courant && courant.page !== "accueil") { courant = { page: "accueil", p: {} }; rendre(); return true; }
@@ -115,6 +137,7 @@
     return m[page] || "accueil";
   }
   function rendre() {
+    modifie = false;
     var f = PAGES[courant.page] || PAGES.accueil;
     $("#ecran").innerHTML = f(courant.p);
     var o = ongletDe(courant.page);
@@ -236,8 +259,8 @@
     h += '<div class="boutons"><button class="bouton second" data-act="aller" data-page="taches">' + I.liste + 'Mes tâches</button><button class="bouton discret" data-act="dicter-tache">' + I.micro + 'Dicter une tâche</button></div></section>';
     h += '<section class="section"><h2>Agenda du jour</h2><div class="liste">';
     if (!rdv.length) h += '<div class="vide">Rien de prévu. <button class="retour" data-act="aller" data-page="rdvEdit" data-date="' + j + '">Ajouter un rendez-vous</button></div>';
-    rdv.forEach(function (r) { h += '<div class="ligne"><span class="heure">' + esc(r.heure || "Jour") + '</span><div class="corps"><b>' + esc(r.titre) + '</b>' + (r.lieu ? '<span class="doux petit">' + esc(r.lieu) + '</span>' : "") + '</div>' + (r.cat === "Téléphone" ? '<span class="etiquette neutre">Agenda</span>' : "") + '</div>'; });
-    h += '</div></section>';
+    rdv.forEach(function (r) { h += (r.appli ? '<button class="ligne" data-act="aller" data-page="rdvEdit" data-id="' + r.id + '">' : '<div class="ligne">') + '<span class="heure">' + esc(r.heure || "Jour") + '</span><div class="corps"><b>' + esc(r.titre) + '</b>' + (r.lieu ? '<span class="doux petit">' + esc(r.lieu) + '</span>' : "") + '</div>' + (r.cat === "Téléphone" ? '<span class="etiquette neutre">Agenda</span>' : "") + (r.appli ? '</button>' : '</div>'); });
+    h += '</div>' + (rdv.length ? '<button class="bouton discret" data-act="aller" data-page="rdvEdit" data-date="' + j + '">Ajouter un rendez-vous</button>' : "") + '</section>';
     var avenir = aVenir();
     if (avenir.length) {
       h += '<section class="section"><h2>À venir</h2><div class="liste">';
@@ -275,7 +298,7 @@
     h += '<div class="segments"><button data-act="filtre-taches" data-v="afaire" class="' + (filtre === "afaire" ? "actif" : "") + '">À faire</button><button data-act="filtre-taches" data-v="faites" class="' + (filtre === "faites" ? "actif" : "") + '">Faites</button></div>';
     if (!l.length) h += '<p class="vide">' + (filtre === "faites" ? "Aucune tâche terminée." : "Rien à faire pour l'instant.") + '</p>';
     l.forEach(function (t) {
-      h += '<div class="tache' + (t.fait ? " faite" : "") + '"><input type="checkbox" class="coche" data-act="cocher-tache" data-id="' + t.id + '"' + (t.fait ? " checked" : "") + ' aria-label="Marquer comme faite"><div class="corps"><b>' + esc(t.titre) + '</b><span class="doux petit">' + esc(t.cat) + (t.date ? " · " + dateCourte(t.date) : "") + (t.heure ? " · " + t.heure : "") + '</span></div><button class="rond" data-act="prio-tache" data-id="' + t.id + '" aria-label="' + (t.prio ? "Retirer des priorités" : "Mettre en priorité") + '" style="' + (t.prio ? "color:var(--accent);border-color:var(--accent)" : "") + '">' + I.etoile + '</button><button class="rond" data-act="suppr" data-liste="taches" data-id="' + t.id + '" aria-label="Supprimer">' + I.poubelle + '</button></div>';
+      h += '<div class="tache' + (t.fait ? " faite" : "") + '"><input type="checkbox" class="coche" data-act="cocher-tache" data-id="' + t.id + '"' + (t.fait ? " checked" : "") + ' aria-label="Marquer comme faite"><button class="corps" data-act="editer-tache" data-id="' + t.id + '" style="background:none;border:none;color:inherit;font:inherit;text-align:left;padding:0" aria-label="Modifier la tâche"><b>' + esc(t.titre) + '</b><span class="doux petit">' + esc(t.cat) + (t.date ? " · " + dateCourte(t.date) : "") + (t.heure ? " · " + t.heure : "") + ' · toucher pour modifier</span></button><button class="rond" data-act="prio-tache" data-id="' + t.id + '" aria-label="' + (t.prio ? "Retirer des priorités" : "Mettre en priorité") + '" style="' + (t.prio ? "color:var(--accent);border-color:var(--accent)" : "") + '">' + I.etoile + '</button><button class="rond" data-act="suppr" data-liste="taches" data-id="' + t.id + '" aria-label="Supprimer">' + I.poubelle + '</button></div>';
     });
     return h;
   };
@@ -294,7 +317,7 @@
     h += '<section class="section"><h2>Outils rapides</h2><div class="grille2">';
     MAN.guides.forEach(function (g) { h += '<button class="tuile" data-act="aller" data-page="guide" data-id="' + esc(g.id) + '"><b>' + esc(g.titre) + '</b><span>' + esc(g.sousTitre || "") + '</span></button>'; });
     h += '</div></section>';
-    h += '<section class="section"><h2>Organisation</h2><div class="grille2">' + tuile("cr", "note", "Comptes rendus", D.cr.length + " enregistré" + (D.cr.length > 1 ? "s" : "") + " · dictée possible") + tuile("processus", "engrenage", "Processus", "Expédition, fabrication, conformité…") + tuile("psy", "cerveau", "Psychologie", "Biais, motivation, adhésion") + tuile("calendrier", "calendrier", "Calendrier", "Rendez-vous et rappels") + '</div></section>';
+    h += '<section class="section"><h2>Organisation</h2><div class="grille2">' + tuile("cr", "note", "Comptes rendus", D.cr.length + " enregistré" + (D.cr.length > 1 ? "s" : "") + " · dictée possible") + tuile("processus", "engrenage", "Processus", "Expédition, fabrication, conformité…") + tuile("psy", "cerveau", "Psychologie", "Biais, motivation, adhésion") + '</div></section>';
     var fj = ficheDuJour();
     if (fj) h += '<button class="carte accent" style="text-align:left;color:inherit;font:inherit" data-act="aller" data-page="fiche" data-cat="' + esc(fj.c.id) + '" data-fiche="' + esc(fj.f.id) + '"><span class="surtitre">Fiche psychologie du jour</span><h3>' + esc(fj.f.titre) + '</h3><p class="doux">' + esc(fj.f.resume) + '</p><span style="color:var(--accent);font-weight:700;font-size:14px">Lire la fiche complète</span></button>';
     return h;
@@ -306,11 +329,11 @@
     h += '<form class="carte form" data-form="personne" data-id="' + x.id + '"><div class="ligne-champs"><label class="champ">Nom ou repère<input name="nom" value="' + esc(x.nom) + '" required maxlength="60"></label><label class="champ">Poste<input name="role" value="' + esc(x.role || "") + '" maxlength="60"></label></div><div class="ligne-champs"><label class="champ">Moral<select name="etat">' + Object.keys(ETATS).map(function (k) { return '<option value="' + k + '"' + (x.etat === k ? " selected" : "") + '>' + ETATS[k] + '</option>'; }).join("") + '</select></label><label class="champ">Prochain entretien<input type="date" name="prochain" value="' + esc(x.prochain || "") + '"></label></div><button class="bouton" type="submit">Enregistrer</button></form>';
     h += '<div class="boutons"><button class="bouton second" data-act="aller" data-page="guide" data-id="entretien" data-personne="' + x.id + '">Préparer l\'entretien</button>' + (x.etat === "baisse" ? '<button class="bouton second" data-act="aller" data-page="guide" data-id="remotiver" data-personne="' + x.id + '">Le remotiver</button>' : "") + '</div>';
     h += '<section class="section"><h2>Mes promesses</h2><div class="liste">';
-    (x.promesses || []).forEach(function (q, i) { h += '<label class="ligne"><input type="checkbox" class="coche" data-act="promesse" data-id="' + x.id + '" data-i="' + i + '"' + (q.fait ? " checked" : "") + '><div class="corps"><b style="' + (q.fait ? "text-decoration:line-through;color:var(--doux)" : "") + '">' + esc(q.t) + '</b></div></label>'; });
+    (x.promesses || []).forEach(function (q, i) { h += '<label class="ligne"><input type="checkbox" class="coche" data-act="promesse" data-id="' + x.id + '" data-i="' + i + '"' + (q.fait ? " checked" : "") + '><div class="corps"><b style="' + (q.fait ? "text-decoration:line-through;color:var(--doux)" : "") + '">' + esc(q.t) + '</b></div><button class="rond" data-act="promesse-suppr" data-id="' + x.id + '" data-i="' + i + '" aria-label="Supprimer la promesse">' + I.poubelle + '</button></label>'; });
     if (!(x.promesses || []).length) h += '<div class="vide">Note ce que tu lui as promis : tenir parole construit la confiance.</div>';
     h += '</div><form class="boutons" data-form="promesse" data-id="' + x.id + '"><input name="t" placeholder="Nouvelle promesse" required maxlength="140" style="flex:1 1 180px"><button class="bouton" type="submit" style="flex:0 0 auto">Ajouter</button></form></section>';
     h += '<section class="section"><h2>Notes de suivi</h2><form class="form" data-form="note-personne" data-id="' + x.id + '"><textarea name="t" placeholder="Ce que tu as observé, ce qu\'il t\'a dit…" required></textarea><div class="boutons"><button class="bouton" type="submit">Ajouter la note</button><button class="bouton discret" type="button" data-act="dicter-champ" data-cible="t">' + I.micro + 'Dicter</button></div></form>';
-    (x.notes || []).slice().reverse().forEach(function (n) { h += '<div class="carte"><span class="doux petit">' + dateLongue(n.d) + '</span><p style="white-space:pre-wrap">' + esc(n.t) + '</p></div>'; });
+    (x.notes || []).map(function (n, i) { return { n: n, i: i }; }).reverse().forEach(function (o) { h += '<div class="carte"><div class="section-tete"><span class="doux petit">' + dateLongue(o.n.d) + '</span><button class="rond" data-act="note-suppr" data-id="' + x.id + '" data-i="' + o.i + '" aria-label="Supprimer la note">' + I.poubelle + '</button></div><p style="white-space:pre-wrap">' + esc(o.n.t) + '</p></div>'; });
     var ent = D.notesGuides.filter(function (n) { return n.personne === x.id; });
     if (ent.length) { h += '<h2>Entretiens préparés</h2>'; ent.slice().reverse().forEach(function (n) { h += '<div class="carte"><span class="doux petit">' + dateLongue(n.d) + ' · ' + esc(n.guideTitre) + '</span><p style="white-space:pre-wrap">' + esc(n.t) + '</p></div>'; }); }
     h += '</section><button class="bouton danger" data-act="suppr" data-liste="equipe" data-id="' + x.id + '" data-retour="1">' + I.poubelle + 'Retirer de l\'équipe</button>';
@@ -474,7 +497,7 @@
   PAGES.foyer = function () {
     var c = D.courses.filter(function (x) { return !x.fait; }).length;
     var h = entete("La maison", "Foyer", { sous: "Organisation de la famille, sans se prendre la tête." });
-    h += '<div class="grille2">' + tuile("calendrier", "calendrier", "Calendrier famille", "Rendez-vous, rappels") + tuile("courses", "panier", "Courses", c + " article" + (c > 1 ? "s" : "") + " à prendre") + tuile("repas", "assiette", "Repas de la semaine", "Idées et menu") + tuile("budget", "euro", "Budget", "Entrées et dépenses du mois") + tuile("activites", "ballon", "Activités enfants", "Par âge, durée et coût") + tuile("papiers", "dossier", "Papiers et échéances", "Ne rien laisser expirer") + tuile("dates", "cadeau", "Dates à ne pas rater", "Anniversaires, fêtes") + tuile("voyages", "avion", "Voyages", "Préparer un départ") + '</div>';
+    h += '<div class="grille2">' + tuile("courses", "panier", "Courses", c + " article" + (c > 1 ? "s" : "") + " à prendre") + tuile("repas", "assiette", "Repas de la semaine", "Idées et menu") + tuile("budget", "euro", "Budget", "Entrées et dépenses du mois") + tuile("activites", "ballon", "Activités enfants", "Par âge, durée et coût") + tuile("papiers", "dossier", "Papiers et échéances", "Ne rien laisser expirer") + tuile("dates", "cadeau", "Dates à ne pas rater", "Anniversaires, fêtes") + '</div>';
     h += '<div class="carte tirets"><p class="doux"><b style="color:var(--texte)">Idée du jour :</b> ' + esc(activiteDuJour()) + '</p></div>';
     return h;
   };
@@ -536,7 +559,7 @@
     var l = D.papiers.slice().sort(function (a, b) { return String(a.echeance || "9").localeCompare(String(b.echeance || "9")); });
     var h = entete("Foyer", "Papiers et échéances", { sous: "Rappel automatique 30 jours puis 7 jours avant chaque échéance." });
     h += '<form class="carte form" data-form="papier"><label class="champ">Papier ou contrat<input name="titre" required maxlength="80" list="liste-papiers" placeholder="Ex. : assurance auto"></label><datalist id="liste-papiers">' + PAPIERS.map(function (x) { return '<option value="' + esc(x.titre) + '">'; }).join("") + '</datalist><label class="champ">Échéance<input type="date" name="echeance" required></label><button class="bouton" type="submit">' + I.plus + 'Ajouter</button></form>';
-    h += '<div class="liste">' + (l.length ? l.map(function (x) { var n = joursAvant(x.echeance); return '<div class="ligne"><div class="corps"><b>' + esc(x.titre) + '</b><span class="doux petit">' + dateLongue(x.echeance) + '</span></div><span class="etiquette ' + (n < 0 ? "alerte" : n <= 30 ? "alerte" : "neutre") + '">' + (n < 0 ? "Dépassé" : "J-" + n) + '</span><button class="rond" data-act="suppr" data-liste="papiers" data-id="' + x.id + '" aria-label="Supprimer">' + I.poubelle + '</button></div>'; }).join("") : '<div class="vide">Aucune échéance enregistrée.</div>') + '</div>';
+    h += '<div class="liste">' + (l.length ? l.map(function (x) { var n = joursAvant(x.echeance); return '<div class="ligne"><button class="corps" data-act="editer-papier" data-id="' + x.id + '" style="background:none;border:none;color:inherit;font:inherit;text-align:left;padding:0"><b>' + esc(x.titre) + '</b><span class="doux petit">' + dateLongue(x.echeance) + ' · modifier</span></button><span class="etiquette ' + (n < 0 ? "alerte" : n <= 30 ? "alerte" : "neutre") + '">' + (n < 0 ? "Dépassé" : "J-" + n) + '</span><button class="rond" data-act="suppr" data-liste="papiers" data-id="' + x.id + '" aria-label="Supprimer">' + I.poubelle + '</button></div>'; }).join("") : '<div class="vide">Aucune échéance enregistrée.</div>') + '</div>';
     h += '<section class="section"><h2>À surveiller</h2><div class="liste">' + PAPIERS.map(function (x) { return '<div class="ligne"><div class="corps"><b>' + esc(x.titre) + '</b><span class="doux petit">' + esc(x.conseil) + '</span></div></div>'; }).join("") + '</div></section>';
     return h;
   };
@@ -544,14 +567,14 @@
     var l = D.dates.map(function (x) { return { x: x, p: prochaineDate(x.date) }; }).sort(function (a, b) { return String(a.p).localeCompare(String(b.p)); });
     var h = entete("Foyer", "Dates à ne pas rater", { sous: "Rappel 3 jours avant, chaque année." });
     h += '<form class="carte form" data-form="date"><label class="champ">Quoi<input name="titre" required maxlength="80" placeholder="Ex. : anniversaire de mariage"></label><label class="champ">Date<input type="date" name="date" required></label><button class="bouton" type="submit">' + I.plus + 'Ajouter</button></form>';
-    h += '<div class="liste">' + (l.length ? l.map(function (o) { var n = joursAvant(o.p); return '<div class="ligne"><div class="corps"><b>' + esc(o.x.titre) + '</b><span class="doux petit">' + dateLongue(o.p) + '</span></div><span class="etiquette ' + (n <= 7 ? "alerte" : "neutre") + '">' + (n === 0 ? "Aujourd'hui" : "J-" + n) + '</span><button class="rond" data-act="suppr" data-liste="dates" data-id="' + o.x.id + '" aria-label="Supprimer">' + I.poubelle + '</button></div>'; }).join("") : '<div class="vide">Aucune date enregistrée.</div>') + '</div>';
+    h += '<div class="liste">' + (l.length ? l.map(function (o) { var n = joursAvant(o.p); return '<div class="ligne"><button class="corps" data-act="editer-date" data-id="' + o.x.id + '" style="background:none;border:none;color:inherit;font:inherit;text-align:left;padding:0"><b>' + esc(o.x.titre) + '</b><span class="doux petit">' + dateLongue(o.p) + ' · modifier</span></button><span class="etiquette ' + (n <= 7 ? "alerte" : "neutre") + '">' + (n === 0 ? "Aujourd'hui" : "J-" + n) + '</span><button class="rond" data-act="suppr" data-liste="dates" data-id="' + o.x.id + '" aria-label="Supprimer">' + I.poubelle + '</button></div>'; }).join("") : '<div class="vide">Aucune date enregistrée.</div>') + '</div>';
     return h;
   };
 
   // ---------- Outils ----------
   PAGES.outils = function () {
     var h = entete("Boîte à outils", "Outils", {});
-    h += '<div class="grille2">' + tuile("calendrier", "calendrier", "Calendrier", "Rendez-vous avec rappels") + tuile("traducteur", "traduire", "Traducteur", "N'importe quel fichier, toute langue") + tuile("voyages", "avion", "Voyages", "Itinéraire, budget, tarifs") + tuile("processus", "engrenage", "Processus", "Fabrication, expédition, conformité") + tuile("psy", "cerveau", "Psychologie", "Comprendre et convaincre") + tuile("cr", "note", "Comptes rendus", "Réunions et actions") + tuile("taches", "liste", "Mes tâches", "Tout ce qui est à faire") + tuile("reglages", "reglages", "Réglages", "Voix, thème, sauvegarde, mises à jour") + '</div>';
+    h += '<div class="grille2">' + tuile("calendrier", "calendrier", "Calendrier", "Rendez-vous avec rappels") + tuile("traducteur", "traduire", "Traducteur", "Fichiers et photos, 59 langues") + tuile("voyages", "avion", "Voyages", "Itinéraire, budget, tarifs") + tuile("reglages", "reglages", "Réglages", "Voix, thème, sauvegarde, mises à jour") + '</div>';
     return h;
   };
 
@@ -589,7 +612,7 @@
   function nomLangue(c) { for (var i = 0; i < LANGUES.length; i++) if (LANGUES[i][0] === c) return LANGUES[i][1]; return c; }
   var TR = { texte: "", nom: "", source: "auto", cible: "fr", etat: "", resultat: "", enCours: false };
   PAGES.traducteur = function () {
-    var h = entete("Outils", "Traducteur", { sous: "Texte, photo, PDF, Word, page web… lus et traduits sur le téléphone." });
+    var h = entete("Outils", "Traducteur", { sous: "Textes, PDF, Word, OpenOffice, PowerPoint, Excel, pages web, sous-titres. Photos et PDF : alphabets latin, chinois, japonais, coréen et hindi. 59 langues de traduction." });
     h += '<div class="carte form"><label class="bouton second" style="position:relative;overflow:hidden">' + I.dossier + 'Choisir un fichier ou une photo<input type="file" id="tr-fichier" class="fichier-sur" aria-label="Choisir un fichier"></label>' + (TR.nom ? '<p class="doux petit">Fichier : ' + esc(TR.nom) + '</p>' : "") + '<label class="champ">Ou colle / tape le texte<textarea id="tr-texte" rows="6" placeholder="Texte à traduire">' + esc(TR.texte) + '</textarea></label><div class="ligne-champs"><label class="champ">De<select id="tr-source"><option value="auto">Automatique</option>' + LANGUES.map(function (l) { return '<option value="' + l[0] + '"' + (TR.source === l[0] ? " selected" : "") + '>' + l[1] + '</option>'; }).join("") + '</select></label><label class="champ">Vers<select id="tr-cible">' + LANGUES.map(function (l) { return '<option value="' + l[0] + '"' + (TR.cible === l[0] ? " selected" : "") + '>' + l[1] + '</option>'; }).join("") + '</select></label></div><button class="bouton plein" data-act="traduire"' + (TR.enCours ? " disabled" : "") + '>' + I.traduire + 'Traduire</button><div id="tr-etat" class="doux petit">' + esc(TR.etat) + '</div><div class="barre-progres" id="tr-barre" ' + (TR.enCours ? "" : "hidden") + '><div></div></div></div>';
     if (TR.resultat) h += '<section class="section"><h2>Traduction</h2><div class="texte-long" id="tr-resultat">' + esc(TR.resultat) + '</div><div class="boutons"><button class="bouton discret" data-act="tr-copier">Copier</button><button class="bouton discret" data-act="tr-partager">Partager</button><button class="bouton discret" data-act="tr-enregistrer">' + I.sauve + 'Enregistrer en fichier</button><button class="bouton discret" data-act="tr-ecouter">' + I.ecouter + 'Écouter</button></div></section>';
     h += '<button class="bouton second" data-act="tr-appli">Traduire avec l\'appli Google Traduction (secours)</button>';
@@ -799,7 +822,9 @@
     h += '<div class="carte"><h3>Voix</h3><p class="doux">Voix actuelle : ' + esc(nomVoix(r.voix)) + ' · ' + (r.genre === "fille" ? "voix de fille" : "voix de garçon") + '</p><button class="bouton second" data-act="aller" data-page="voix">' + I.ecouter + 'Choisir la voix</button><label class="bascule"><input type="checkbox" data-act="annonce"' + (r.annonce ? " checked" : "") + '>Résumé de la journée à voix haute à l\'ouverture</label></div>';
     h += '<div class="carte"><h3>Personnalisation</h3><div class="segments">' + [["laiton", "Anthracite"], ["acier", "Bleu acier"], ["clair", "Clair"]].map(function (t) { return '<button data-act="theme" data-v="' + t[0] + '" class="' + (r.theme === t[0] ? "actif" : "") + '">' + t[1] + '</button>'; }).join("") + '</div></div>';
     h += '<div class="carte"><h3>Mises à jour</h3><p class="doux">Version installée : ' + esc(N && N.version ? N.version() : "aperçu") + '</p><button class="bouton second" data-act="maj-verifier">' + I.maj + 'Vérifier maintenant</button></div>';
-    h += '<div class="carte"><h3>Sauvegarde</h3><p class="doux">Toutes tes données restent sur ce téléphone. Fais une copie de temps en temps : elle te permet de tout retrouver sur un nouveau téléphone.</p><div class="boutons"><button class="bouton second" data-act="sauvegarder">' + I.sauve + 'Enregistrer mes données</button><label class="bouton discret" style="position:relative;overflow:hidden">Restaurer une copie<input type="file" id="restaurer" accept=".json,application/json,text/plain,*/*" class="fichier-sur" aria-label="Restaurer une copie"></label></div></div>';
+    h += '<div class="carte"><h3>Sauvegarde</h3><p class="doux">Toutes tes données restent sur ce téléphone. Une copie automatique est faite chaque jour dans l\'appli. Pour changer de téléphone, enregistre aussi une copie en fichier.</p><p class="doux petit">Dernière copie en fichier : ' + (D.derniereExport ? dateLongue(D.derniereExport) + " (il y a " + (-joursAvant(D.derniereExport)) + " jour" + (-joursAvant(D.derniereExport) > 1 ? "s" : "") + ")" : "jamais") + '</p><div class="boutons"><button class="bouton second" data-act="sauvegarder">' + I.sauve + 'Enregistrer mes données</button><label class="bouton discret" style="position:relative;overflow:hidden">Restaurer une copie<input type="file" id="restaurer" accept=".json,application/json,text/plain,*/*" class="fichier-sur" aria-label="Restaurer une copie"></label></div></div>';
+    var acces = null; try { acces = N && N.etatAcces ? JSON.parse(N.etatAcces()) : null; } catch (e) { acces = null; }
+    if (acces) h += '<div class="carte"><h3>Autorisations</h3><p class="doux">Rappels (notifications) : <b style="color:' + (acces.notifications ? "var(--ok)" : "var(--alerte)") + '">' + (acces.notifications ? "autorisés" : "bloqués") + '</b><br>Agenda du téléphone : <b style="color:' + (acces.agenda ? "var(--ok)" : "var(--alerte)") + '">' + (acces.agenda ? "autorisé" : "bloqué") + '</b></p>' + (!acces.notifications || !acces.agenda ? '<p class="doux petit">Sans ces accès, les rappels ne sonnent pas ou l\'agenda du téléphone n\'apparaît pas. Touche le bouton, puis « Autorisations ».</p><button class="bouton second" data-act="reglages-appli">Ouvrir les réglages de l\'appli</button>' : "") + '</div>';
     if (D.signalements.length) h += '<div class="carte"><h3>Signalements en attente</h3><p class="doux">' + D.signalements.length + ' message(s) gardé(s) en attendant l\'adresse de signalement.</p></div>';
     h += '<p class="doux petit">Super Papa — un assistant qui t\'aide à garder l\'essentiel en vue. Les fiches de psychologie et les guides donnent des repères, pas des diagnostics.</p>';
     return h;
@@ -854,7 +879,8 @@
     switch (a) {
       case "retour": retour(); break;
       case "aller": { var p = {}; for (var k in d) if (k !== "act" && k !== "page") p[k] = d[k]; aller(d.page, p); break; }
-      case "fermer": fermerFenetre(); break;
+      case "fermer": fermerFenetre(); apresConfirmation = null; break;
+      case "quitter-sans-enregistrer": { var ac = apresConfirmation; apresConfirmation = null; modifie = false; fermerFenetre(); if (ac) ac(); break; }
       case "lire": if (Voix.parle) Voix.taire(); else Voix.dire(texteALire()); break;
       case "signaler":
         ouvrirFenetre("Signaler une erreur", '<p class="doux">Page : ' + esc(NOMS_PAGES[courant.page] || courant.page) + '</p><label class="champ">Qu\'est-ce qui ne va pas ?<textarea id="sig-texte" rows="4"></textarea></label>', '<button class="bouton discret" data-act="fermer">Annuler</button><button class="bouton" data-act="signaler-envoyer">Envoyer</button>');
@@ -888,7 +914,7 @@
       case "cr-action": { var c = trouver(D.cr, d.id); if (c) { enregistrerCR(b.closest("form"), true); c.actions[+d.i].fait = b.checked; sauver(); setTimeout(rafraichir, 150); } else { brouillonCR().actions[+d.i].fait = b.checked; } break; }
       case "cr-ajout-action": {
         var f = b.closest("form"), at = f.a_t.value.trim(); if (!at) { toast("Écris d'abord l'action."); break; }
-        var cr = enregistrerCR(f, true); cr.actions.push({ t: at, qui: f.a_qui.value.trim(), quand: f.a_quand.value, fait: false }); sauver(); courant.p.id = cr.id; rafraichir(); break;
+        var cr = enregistrerCR(f, true); modifie = false; cr.actions.push({ t: at, qui: f.a_qui.value.trim(), quand: f.a_quand.value, fait: false }); sauver(); courant.p.id = cr.id; rafraichir(); break;
       }
       case "partager-cr": { var c2 = trouver(D.cr, d.id); if (N) N.partagerTexte(c2.titre, texteCR(c2)); else copier(texteCR(c2)); break; }
       case "processus-vide": { var nx = { id: id(), titre: "Nouveau processus", domaine: "Mon processus", etapes: [] }; D.processus.push(nx); sauver(); aller("processusEdit", { id: nx.id }); break; }
@@ -902,6 +928,14 @@
       case "course": { var co = trouver(D.courses, d.id); co.fait = b.checked; sauver(); setTimeout(rafraichir, 150); break; }
       case "courses-vider": D.courses = D.courses.filter(function (x) { return !x.fait; }); sauver(); rafraichir(); break;
       case "partager-courses": { var tc = D.courses.filter(function (x) { return !x.fait; }).map(function (x) { return "- " + x.t; }).join("\n"); if (N) N.partagerTexte("Liste de courses", tc); else copier(tc); break; }
+      case "editer-tache": { var te = trouver(D.taches, d.id); if (!te) break;
+        ouvrirFenetre("Modifier la tâche", '<label class="champ">Tâche<input id="te-titre" maxlength="140" value="' + esc(te.titre) + '"></label><label class="champ">Catégorie<select id="te-cat">' + ["Travail", "Famille", "Perso"].map(function (c) { return '<option' + (te.cat === c ? " selected" : "") + '>' + c + '</option>'; }).join("") + '</select></label><div class="ligne-champs"><label class="champ">Pour le<input type="date" id="te-date" value="' + esc(te.date || "") + '"></label><label class="champ">Heure<input type="time" id="te-heure" value="' + esc(te.heure || "") + '"></label></div>', '<button class="bouton discret" data-act="fermer">Annuler</button><button class="bouton" data-act="tache-ok" data-id="' + te.id + '">Enregistrer</button>'); break; }
+      case "tache-ok": { var tk = trouver(D.taches, d.id); var tt2 = $("#te-titre").value.trim(); if (!tt2) { toast("La tâche ne peut pas être vide."); break; } tk.titre = tt2; tk.cat = $("#te-cat").value; tk.date = $("#te-date").value; tk.heure = $("#te-heure").value; sauver(); fermerFenetre(); rafraichir(); toast("Tâche modifiée."); break; }
+      case "editer-papier": case "editer-date": { var estP = a === "editer-papier", lp = estP ? D.papiers : D.dates, xp = trouver(lp, d.id); if (!xp) break;
+        ouvrirFenetre(estP ? "Modifier l'échéance" : "Modifier la date", '<label class="champ">' + (estP ? "Papier ou contrat" : "Quoi") + '<input id="pe-titre" maxlength="80" value="' + esc(xp.titre) + '"></label><label class="champ">' + (estP ? "Échéance" : "Date") + '<input type="date" id="pe-date" value="' + esc(estP ? xp.echeance : xp.date) + '"></label>', '<button class="bouton discret" data-act="fermer">Annuler</button><button class="bouton" data-act="papier-ok" data-liste="' + (estP ? "papiers" : "dates") + '" data-id="' + xp.id + '">Enregistrer</button>'); break; }
+      case "papier-ok": { var xq = trouver(D[d.liste], d.id), tq = $("#pe-titre").value.trim(), dq = $("#pe-date").value; if (!tq || !dq) { toast("Remplis le nom et la date."); break; } xq.titre = tq; if (d.liste === "papiers") xq.echeance = dq; else xq.date = dq; sauver(); fermerFenetre(); rafraichir(); toast("Modifié."); break; }
+      case "promesse-suppr": { e.preventDefault(); var pp = trouver(D.equipe, d.id); pp.promesses.splice(+d.i, 1); sauver(); rafraichir(); break; }
+      case "note-suppr": { var pn = trouver(D.equipe, d.id); pn.notes.splice(+d.i, 1); sauver(); rafraichir(); toast("Note supprimée."); break; }
       case "service": ouvrirService(d.id); break;
       case "resto-commander": { var rs = trouver(D.restos, d.id); if (rs) { ouvrirService(rs.service); toast(rs.plat ? "Ton plat habituel : " + rs.plat : "Bonne commande !"); } break; }
       case "resto-ajout":
@@ -938,7 +972,8 @@
       case "voix-systeme": if (N && N.reglagesVoixSysteme) N.reglagesVoixSysteme(); break;
       case "maj-verifier": majAuto = false; if (N && N.chercherMaj) { toast("Recherche de mise à jour…"); N.chercherMaj(); } else toast("Les mises à jour se font dans l'appli Android."); break;
       case "maj-installer": { var mb = $("#maj-barre"); if (mb) mb.hidden = false; var mm = $("#maj-message"); if (mm) mm.textContent = "Chargement…"; if (N) N.installerMaj(); break; }
-      case "sauvegarder": { var js = JSON.stringify({ application: "Super Papa", date: aujourdhui(), donnees: D }); if (N && N.enregistrerFichier) N.enregistrerFichier("super-papa-sauvegarde-" + aujourdhui() + ".json", js, "application/json"); else telecharger("super-papa-sauvegarde.json", js); break; }
+      case "reglages-appli": if (N && N.ouvrirReglagesAppli) N.ouvrirReglagesAppli(); break;
+      case "sauvegarder": { App._export = true; var js = JSON.stringify({ application: "Super Papa", date: aujourdhui(), donnees: D }); if (N && N.enregistrerFichier) N.enregistrerFichier("super-papa-sauvegarde-" + aujourdhui() + ".json", js, "application/json"); else telecharger("super-papa-sauvegarde.json", js); break; }
     }
   });
   document.addEventListener("change", function (e) {
@@ -954,13 +989,15 @@
   });
   document.addEventListener("input", function (e) {
     var t = e.target;
+    var fo = t.closest && t.closest("form[data-form]");
+    if (fo && /^(personne|note-personne|note-guide|cr|projet|rdv|voyage|repas|prenom)$/.test(fo.getAttribute("data-form"))) modifie = true;
     if (t.id === "tr-texte") TR.texte = t.value;
     if (/^vc-/.test(t.id)) calculVoiture();
     if (/^b_/.test(t.name || "")) { var f = t.form, s = 0; ["transport", "logement", "repas", "activites", "autres"].forEach(function (k) { s += num(f["b_" + k].value); }); var e2 = $("#v-total"); if (e2) e2.textContent = euros(s); }
   });
   document.addEventListener("submit", function (e) {
     var f = e.target, type = f.getAttribute("data-form"); if (!type) return;
-    e.preventDefault();
+    e.preventDefault(); modifie = false;
     var d = f.dataset;
     switch (type) {
       case "tache": {
@@ -1056,6 +1093,7 @@
   // ---------- Fonctions appelées par le téléphone ----------
   var App = window.App = {
     retour: retour,
+    majAuto: function () { if (!N || !N.chercherMaj || window.__autotest) return; if (!$("#fenetre").hidden) return; majAuto = true; try { N.chercherMaj(); } catch (e) { } },
     toast: toast,
     dictee: function (t) { var cb = rappelDictee; rappelDictee = null; if (cb && t) cb(String(t).trim()); },
     dicteeErreur: function (m) { rappelDictee = null; toast(m); },
@@ -1094,25 +1132,26 @@
       if (r.erreur) { etatTR("Traduction impossible : " + r.erreur + ". Essaie le bouton de secours (appli Google Traduction)."); var b = $('[data-act="traduire"]'); if (b) b.disabled = false; if (App._test) App._test.trad && App._test.trad(r); return; }
       TR.resultat = r.texte; TR.etat = "Traduction terminée et enregistrée dans « Mes traductions ».";
       var src = TR.source === "auto" ? (TR.sourceDetectee || "auto") : TR.source;
-      D.traductions.push({ id: id(), titre: TR.nom || TR.texte.slice(0, 40).replace(/\s+/g, " ") + (TR.texte.length > 40 ? "…" : ""), date: aujourdhui(), source: src, cible: TR.cible, texteOriginal: TR.texte.slice(0, 200000), texte: r.texte });
-      if (D.traductions.length > 60) D.traductions.shift();
+      D.traductions.push({ id: id(), titre: TR.nom || TR.texte.slice(0, 40).replace(/\s+/g, " ") + (TR.texte.length > 40 ? "…" : ""), date: aujourdhui(), source: src, cible: TR.cible, texteOriginal: TR.texte.slice(0, 30000), texte: r.texte.slice(0, 120000) });
+      while (D.traductions.length > 30) D.traductions.shift();
       sauver();
       if (courant.page === "traducteur") rafraichir();
       if (App._test && App._test.trad) App._test.trad(r);
     },
     progresLecture: function (p) { etatTR("Lecture du fichier : " + p + " %", p); },
-    texteLu: function (s) { var r = JSON.parse(s); TR.enCours = false; if (r.erreur) etatTR("Lecture impossible : " + r.erreur); else recu(r.texte); if (App._test && App._test.lu) App._test.lu(r); },
-    enregistre: function (ok) { toast(ok ? "Fichier enregistré." : "Enregistrement annulé."); }
+    texteLu: function (s) { var r = JSON.parse(s); TR.enCours = false; if (r.erreur) etatTR("Lecture impossible : " + r.erreur); else { recu(r.texte); if (r.total > r.pages) etatTR("Attention : seules les " + r.pages + " premières pages sur " + r.total + " ont été lues. " + TR.etat); } if (App._test && App._test.lu) App._test.lu(r); },
+    enregistre: function (ok) { toast(ok ? "Fichier enregistré." : "Enregistrement annulé."); if (ok && App._export) { D.derniereExport = aujourdhui(); sauver(); if (courant.page === "reglages") rafraichir(); } App._export = false; }
   };
   // Accès pour le test automatique
   App._interne = { D: function () { return D; }, aller: aller, PAGES: PAGES, NOMS: NOMS_PAGES, texteDepuisZip: texteDepuisZip, lancerTraduction: lancerTraduction, inflerBrut: inflerBrut, TR: TR, sauver: sauver, charger: charger, prochaineDate: prochaineDate, calculVoiture: calculVoiture, courant: function () { return courant; }, pile: function () { return pile; } };
 
   // ---------- Démarrage ----------
   appliquerTheme();
+  if (retrouvees) { sauver(); setTimeout(function () { toast("Tes données ont été retrouvées grâce à la copie automatique."); }, 600); }
   courant = { page: "accueil", p: {} };
   rendre();
   envoyerRappels();
   if (N && N.majFaite) { try { var vm = N.majFaite(); if (vm) setTimeout(function () { toast("Mise à jour installée : version " + vm + "."); }, 400); } catch (e) { } }
-  if (N && N.chercherMaj) setTimeout(function () { try { N.chercherMaj(); } catch (e) { } }, 2500);
+  setInterval(function () { if (!document.hidden) App.majAuto(); }, 30 * 60000);
   if (!N && window.speechSynthesis) App.voixPrete();
 })();

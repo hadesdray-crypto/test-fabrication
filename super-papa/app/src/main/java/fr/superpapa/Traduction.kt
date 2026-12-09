@@ -139,8 +139,9 @@ object Traduction {
                     if (t.isNotBlank()) sortie.append(t).append("\n\n")
                     a.appelerJs("App.progresLecture(${(100 * (i + 1)) / n})")
                 }
+                val totalPages = rendu.pageCount
                 rendu.close(); pfd.close(); f.delete()
-                r.put("texte", sortie.toString().trim()).put("pages", n)
+                r.put("texte", sortie.toString().trim()).put("pages", n).put("total", totalPages)
             } catch (e: Throwable) { r.put("erreur", e.message ?: "PDF illisible") }
             rendre(a, "texteLu", r)
         }.start()

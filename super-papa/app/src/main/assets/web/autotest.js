@@ -36,6 +36,18 @@
     etape(function () { I.aller(p, params[p] ? params[p]() : {}); }, 120);
     etape(function () { var pb = deborde(); if (pb.length) echec("débordement " + p + " : " + pb.slice(0, 3).join(" | ")); if (/undefined|NaN/.test(document.getElementById("ecran").innerText)) echec("texte suspect " + p); }, 30);
   });
+  // 3b. Saisie non enregistrée : l'appli prévient avant de quitter la page
+  etape(function () { I.aller("projetEdit", {}); var f = document.querySelector('[data-form="projet"]'); f.titre.value = "Brouillon"; f.titre.dispatchEvent(new Event("input", { bubbles: true })); App.retour(); });
+  etape(function () { if (!document.querySelector('[data-act="quitter-sans-enregistrer"]')) echec("pas d'avertissement avant de perdre une saisie"); else document.querySelector('[data-act="quitter-sans-enregistrer"]').click(); });
+  etape(function () { if (I.courant().page === "projetEdit") echec("quitter sans enregistrer ne quitte pas"); });
+  // 3c. Modifier une tâche
+  etape(function () { I.aller("taches"); var b = document.querySelector('[data-act="editer-tache"]'); if (!b) { echec("tâche non modifiable"); return; } b.click(); });
+  etape(function () { var t = document.getElementById("te-titre"); if (!t) { echec("fenêtre de modification absente"); return; } t.value = "Tâche modifiée"; document.querySelector('[data-act="tache-ok"]').click(); });
+  etape(function () { if (!I.D().taches.some(function (t) { return t.titre === "Tâche modifiée"; })) echec("modification de tâche"); });
+  // 3d. Icônes bijoux toutes chargées
+  etape(function () { var mauvaises = Array.prototype.filter.call(document.querySelectorAll("img.ico"), function (i) { return i.complete && i.naturalWidth === 0; }); if (mauvaises.length) echec("icônes non chargées : " + mauvaises.map(function (i) { return i.getAttribute("src"); }).join(", ")); if (document.querySelector("#ecran svg, #barre svg")) echec("icône non bijou trouvée"); }, 300);
+  // 3e. Autorisations lisibles et copie automatique
+  etape(function () { if (Natif.etatAcces) log("accès " + Natif.etatAcces()); I.sauver(); var b = Natif.derniereSauvegarde ? Natif.derniereSauvegarde() : ""; if (!b || b.indexOf("Tâche modifiée") < 0) log("copie automatique faite au plus toutes les 2 minutes"); else log("copie automatique OK"); });
   // 4. Flèche retour
   etape(function () { I.aller("manager"); I.aller("psy"); I.aller("psyCat", { cat: window.CONTENU_PSY.categories[0].id }); App.retour(); if (I.courant().page !== "psy") echec("retour"); });
   // 5. Fenêtre de mise à jour : bouton visible

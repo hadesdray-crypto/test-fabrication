@@ -134,6 +134,14 @@ class MainActivity : Activity() {
         traiterIntention(intent)
     }
 
+    /** Vérifie les mises à jour à l'ouverture et à chaque retour dans l'appli (au plus toutes les 10 minutes). */
+    private var derniereVerif = 0L
+    override fun onResume() {
+        super.onResume()
+        val t = System.currentTimeMillis()
+        if (t - derniereVerif > 10 * 60_000L) { derniereVerif = t; principal.postDelayed({ appelerJs("App.majAuto && App.majAuto()") }, 2500) }
+    }
+
     override fun onDestroy() { fenetreQuitter?.dismiss(); Voix.arreterTout(); super.onDestroy() }
 
     private fun traiterIntention(i: Intent?) {
@@ -264,6 +272,27 @@ class MainActivity : Activity() {
                 val r = JSONObject().put("erreur", err ?: "").put("fichiers", m.optJSONArray("fichiers")?.length() ?: 0).put("utilise", MajContenu.utiliseTelechargement(this@MainActivity))
                 appelerJs("App._test && App._test.majContenu && App._test.majContenu(" + JSONObject.quote(r.toString()) + ")")
             }.start()
+        }
+        /** Copie automatique des données chaque jour dans l'appli (7 derniers jours gardés). */
+        @JavascriptInterface fun sauvegardeAuto(json: String): Boolean = try {
+            val d = File(filesDir, "sauvegardes"); d.mkdirs()
+            val jour = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.FRANCE).format(java.util.Date())
+            File(d, "$jour.json").writeText(json)
+            d.listFiles()?.sortedByDescending { it.name }?.drop(7)?.forEach { it.delete() }
+            true
+        } catch (e: Exception) { false }
+        @JavascriptInterface fun derniereSauvegarde(): String = try {
+            File(filesDir, "sauvegardes").listFiles()?.maxByOrNull { it.name }?.readText() ?: ""
+        } catch (e: Exception) { "" }
+        /** Accès accordés : notifications (rappels) et agenda du téléphone. */
+        @JavascriptInterface fun etatAcces(): String {
+            val notif = if (Build.VERSION.SDK_INT >= 33) checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                else (getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager).areNotificationsEnabled()
+            val agenda = Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+            return JSONObject().put("notifications", notif).put("agenda", agenda).toString()
+        }
+        @JavascriptInterface fun ouvrirReglagesAppli() {
+            principal.post { try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { } }
         }
         @JavascriptInterface fun sourcePage(): String = if (MajContenu.utiliseTelechargement(this@MainActivity)) "telechargee" else "integree"
         @JavascriptInterface fun effacerTestMaj() { MajContenu.effacer(this@MainActivity) }
