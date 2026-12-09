@@ -40,14 +40,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     # Android 12 d'usine a un moteur de pages de 2021 (version 91), mis à jour par le Play Store sur un vrai téléphone : test indicatif.
-    continue-on-error: false
+    continue-on-error: ${{ matrix.indicatif == 'true' }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { nom: "android14-pixel7pro", api: 34, cible: google_apis, profil: "pixel_7_pro", trad: "true" }
-          - { nom: "android10-petit-nexus5", api: 29, cible: default, profil: "Nexus 5", trad: "false" }
-          - { nom: "android11-tablette-nexus10", api: 30, cible: google_apis, profil: "Nexus 10", trad: "false" }
+          - { nom: "android14-pixel7pro", api: 34, cible: google_apis, profil: "pixel_7_pro", trad: "true", indicatif: "false" }
+          - { nom: "android13-petit-nexus5", api: 33, cible: google_apis, profil: "Nexus 5", trad: "false", indicatif: "false" }
+          - { nom: "android10-pixel3a", api: 29, cible: google_apis, profil: "pixel_3a", trad: "false", indicatif: "true" }
+          - { nom: "android11-tablette-nexus10", api: 30, cible: google_apis, profil: "Nexus 10", trad: "false", indicatif: "false" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

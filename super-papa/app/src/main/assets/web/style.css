@@ -98,9 +98,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .onglet svg { width: 24px; height: 24px; }
 .onglet.actif { color: var(--accent); }
 .onglet span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.fond-fenetre { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 50; display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
+.fond-fenetre { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0,0,0,.6); z-index: 50; display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
 .fond-fenetre[hidden] { display: none; }
-.fenetre { background: var(--carte); border: 1px solid var(--bord2); border-radius: 18px; width: 100%; max-width: 560px; max-height: calc(100vh - 24px); max-height: calc(100% - 0px); display: flex; flex-direction: column; overflow: hidden; }
+.fenetre { background: var(--carte); border: 1px solid var(--bord2); border-radius: 18px; width: 100%; max-width: 560px; max-height: calc(100vh - 24px); display: flex; flex-direction: column; overflow: hidden; }
 .fenetre-tete { padding: 16px 16px 8px; display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
 .fenetre-corps { padding: 4px 16px 12px; overflow-y: auto; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; -webkit-overflow-scrolling: touch; }
 .fenetre-pied { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--bord); display: flex; gap: 10px; flex-wrap: wrap; flex-shrink: 0; }
@@ -120,3 +120,10 @@ input[type=range] { padding: 0; min-height: 36px; background: transparent; borde
 .micro svg { width: 26px; height: 26px; }
 .etoile { color: var(--accent); }
 @media (min-width: 600px) { .grille-large { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+
+/* Téléphones dont le moteur de page est ancien (espacements « gap » des colonnes non gérés) */
+.sans-gap #ecran > * + *, .sans-gap .section > * + *, .sans-gap .carte > * + *, .sans-gap .form > * + *, .sans-gap .fiche-texte > * + *, .sans-gap .fenetre-corps > * + *, .sans-gap .liste-ecran > * + * { margin-top: 12px; }
+.sans-gap .tuile > * + *, .sans-gap .ligne .corps > * + *, .sans-gap .tache .corps > * + *, .sans-gap label.champ > * + *, .sans-gap .entete > div:first-child > * + * { margin-top: 4px; }
+.sans-gap .boutons > *, .sans-gap .fenetre-pied > * { margin: 4px; }
+.sans-gap .entete-actions > * + *, .sans-gap .ligne > * + *, .sans-gap .tache > * + *, .sans-gap .bouton > * + *, .sans-gap .bascule > * + *, .sans-gap .section-tete > * + * { margin-left: 10px; }
+.fichier-sur { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; }
