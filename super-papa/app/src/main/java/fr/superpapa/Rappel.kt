@@ -69,5 +69,9 @@ class RecepteurRappel : BroadcastReceiver() {
 }
 
 class RecepteurDemarrage : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { Rappel.programmer(c) }
+    override fun onReceive(c: Context, i: Intent) {
+        Rappel.programmer(c)
+        // Programmations de la domotique : on remet aussi leurs alarmes après le redémarrage du téléphone
+        try { Domotique.reprogrammer(c) } catch (e: Throwable) { }
+    }
 }

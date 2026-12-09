@@ -76,6 +76,22 @@
     Natif.testMajContenu(window.__sha);
     attente.unshift([function () { if (!finM) echec("mise à jour dans l'appli trop longue"); }, 10]);
   }, 40000);
+  // 5e. Domotique : vrais appels du téléphone vers des objets simulés (ordinateur hôte 10.0.2.2)
+  etape(function () {
+    if (!window.__domoSimu || !Natif.domo) { log("domotique : simulateur absent, test non lancé"); return; }
+    var d = App._domo, D = d.D(), fin = false, res = {};
+    function add(nom, type, conf) { var a = { id: "t" + Math.random(), nom: nom, piece: "Test", type: type, conf: conf }; D.appareils.push(a); return a; }
+    var s2 = add("Shelly plus", "shelly", { hote: "10.0.2.2:8082", gen: 2, canal: 0 }), wi = add("WiZ", "wiz", { hote: "10.0.2.2:38899" }), ye = add("Yeelight", "yeelight", { hote: "10.0.2.2:55443" }), tv = add("Télé", "samsung", { hote: "10.0.2.2" });
+    d.associerHue("10.0.2.2:8081", "Salon").then(function () { return d.associerHue("10.0.2.2:8081", "Salon"); }).then(function (n) { res.hue = n; return d.executer(s2, "allumer"); })
+      .then(function (r) { res.shelly = r; return d.executer(wi, "allumer"); }).then(function (r) { res.wiz = r; return d.lireEtat(wi); }).then(function (e) { res.wizEtat = e && e.allume; return d.executer(ye, "allumer"); })
+      .then(function (r) { res.yee = r; return d.relierSamsung(tv); }).then(function (r) { res.tele = r && tv.conf.jeton === "98765432"; D.comptes.ha = { url: "http://10.0.2.2:8085", jeton: "jetonTest" }; return d.importerHa(); })
+      .then(function (n) { res.ha = n; var l = D.appareils.filter(function (a) { return a.type === "ha" && a.conf.entite === "light.salon"; })[0]; return l ? d.executer(l, "allumer") : false; })
+      .then(function (r) { res.haOn = r; fin = true; var ok = res.hue === 2 && res.shelly && res.wiz && res.wizEtat && res.yee && res.tele && res.ha >= 4 && res.haOn; if (ok) log("domotique OK " + JSON.stringify(res)); else echec("domotique " + JSON.stringify(res)); })
+      .catch(function (e) { fin = true; echec("domotique exception " + e); });
+    attente.unshift([function () { if (!fin) echec("domotique trop longue " + JSON.stringify(res)); }, 10]);
+  }, 60000);
+  etape(function () { if (!window.__domoSimu) return; ["domotique", "domoRecherche", "domoAjouter", "domoScenes", "domoProgs", "domoTuya", "domoHa", "domoSystemes"].forEach(function (p) { I.aller(p, {}); var pb = deborde(); if (pb.length) echec("débordement " + p + " : " + pb.slice(0, 2).join(" | ")); }); I.aller("domotique", {}); }, 2000);
+  etape(function () { if (!Natif.domoDecouvrir) return; var fin = false; App._domo.decouvrir().then(function (l) { fin = true; log("recherche Wi-Fi : " + l.length + " réponse(s)"); }); attente.unshift([function () { if (!fin) echec("recherche Wi-Fi bloquée"); }, 10]); }, 12000);
   // 6. Lecture d'un fichier Word
   etape(function () {
     var bin = atob("UEsDBBQAAAAIAIBUiV3muHRrXgAAAGIAAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbBXMyw2DMAwA0FVQ7sSBQw8VnyVYIIpcQMR2FFsobI/6BnjT2ih3N1Y9hWc3+ODWZdqegto1yqyzO8zKF0DTgRTVS0FulH9SKZp6qTuUmK64I4whfCAJG7L19j8cLC9QSwMEFAAAAAgAgFSJXdJ7+qdyAAAAsAAAABEAAAB3b3JkL2RvY3VtZW50LnhtbG2OUQoCMQxErxJ6gK3+Lt3urwfwBNqghaRZ0mq7t5cIIog/b2CYYSasgwmeqDVLWdxxOrg1hj4nuT4YS4PBVOrcFzec+RdJu+lmUEOLJyQS6KKUgjfDqG9uv9nzHYERWy43yBWasKhKn/4U/WfNf+/EF1BLAQIUAxQAAAAIAIBUiV3muHRrXgAAAGIAAAATAAAAAAAAAAAAAACAAQAAAABbQ29udGVudF9UeXBlc10ueG1sUEsBAhQDFAAAAAgAgFSJXdJ7+qdyAAAAsAAAABEAAAAAAAAAAAAAAIABjwAAAHdvcmQvZG9jdW1lbnQueG1sUEsFBgAAAAACAAIAgAAAADABAAAAAA=="), o = new Uint8Array(bin.length); for (var k = 0; k < bin.length; k++) o[k] = bin.charCodeAt(k);

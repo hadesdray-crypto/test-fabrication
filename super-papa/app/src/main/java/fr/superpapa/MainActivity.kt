@@ -149,6 +149,7 @@ class MainActivity : Activity() {
             i.removeExtra("autotest")
             if (i.getBooleanExtra("traduction", false)) appelerJs("window.__exigerTraduction = true;")
             appelerJs("window.__sha = " + JSONObject.quote(i.getStringExtra("sha") ?: "") + ";")
+            if (i.getBooleanExtra("simu", false)) appelerJs("window.__domoSimu = true;")
             val script = assets.open("web/autotest.js").bufferedReader().use { it.readText() }
             appelerJs(script)
         }
@@ -384,6 +385,69 @@ class MainActivity : Activity() {
             return true
         }
         @JavascriptInterface fun rapport(texte: String) { Log.i(ETIQUETTE, texte) }
+
+        // ---- Domotique ----
+        /** Exécute une requête domotique (http, udp, tcp, ws, wol, tuya) en arrière-plan ; réponse par App.domoReponse(rappel, json). */
+        @JavascriptInterface fun domo(requete: String, rappel: String) {
+            Thread {
+                val res = try {
+                    Domotique.executer(this@MainActivity, JSONObject(requete)).toString()
+                } catch (e: Throwable) {
+                    "{\"ok\":false,\"erreur\":\"Requête illisible.\"}"
+                }
+                appelerJs("App.domoReponse(" + JSONObject.quote(rappel) + "," + JSONObject.quote(res) + ")")
+            }.start()
+        }
+        /** Cherche les appareils de la maison (~6 s) ; réponse par App.domoReponse(rappel, liste json). */
+        @JavascriptInterface fun domoDecouvrir(rappel: String) {
+            Thread {
+                val res = try { Domotique.decouvrir(this@MainActivity).toString() } catch (e: Throwable) { "[]" }
+                appelerJs("App.domoReponse(" + JSONObject.quote(rappel) + "," + JSONObject.quote(res) + ")")
+            }.start()
+        }
+        @JavascriptInterface fun domoProgrammer(json: String) {
+            Thread { try { Domotique.programmer(this@MainActivity, json) } catch (e: Throwable) { } }.start()
+        }
+        @JavascriptInterface fun domoCamera(url: String, nom: String) {
+            principal.post {
+                try { startActivity(Intent(this@MainActivity, CameraActivity::class.java).putExtra("url", url).putExtra("nom", nom)) }
+                catch (e: Exception) { appelerJs("App.toast('Impossible d\\'ouvrir la caméra.')") }
+            }
+        }
+        /** Lance l'appli si elle est installée (rend true), sinon ouvre sa fiche Play Store (rend false). */
+        @JavascriptInterface fun ouvrirOuInstaller(paquet: String): Boolean {
+            val p = paquet.trim()
+            if (p.isEmpty()) return false
+            val i = try { packageManager.getLaunchIntentForPackage(p) } catch (e: Exception) { null }
+            if (i != null) {
+                principal.post { try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { ouvrirFichePlay(p) } }
+                return true
+            }
+            principal.post { ouvrirFichePlay(p) }
+            return false
+        }
+        private fun ouvrirFichePlay(p: String) {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + Uri.encode(p))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            catch (e: Exception) { ouvrirExterne("https://play.google.com/store/apps/details?id=" + Uri.encode(p)) }
+        }
+        /** Ouvre l'assistant vocal du téléphone ; rend false s'il n'y en a pas. */
+        @JavascriptInterface fun assistantVocal(): Boolean {
+            val choix = listOf(Intent(Intent.ACTION_VOICE_COMMAND), Intent("android.intent.action.ASSIST"))
+            for (i in choix) {
+                val dispo = try { i.resolveActivity(packageManager) != null } catch (e: Exception) { false }
+                if (dispo) {
+                    principal.post { try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { } }
+                    return true
+                }
+            }
+            return false
+        }
+        /** Le téléphone est-il connecté à un réseau Wi-Fi ? */
+        @Suppress("DEPRECATION")
+        @JavascriptInterface fun wifiActif(): Boolean = try {
+            val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            cm.allNetworks.any { cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true }
+        } catch (e: Throwable) { false }
     }
 
     private fun lireAgenda(debut: Long, fin: Long): String {

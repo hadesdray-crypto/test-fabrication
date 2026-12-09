@@ -3,6 +3,11 @@
 set -u
 NOM="$1"; APK="$2"; TRAD="${3:-false}"; SHA="${4:-}"; SORTIE="captures/$NOM"; mkdir -p "$SORTIE"
 adb wait-for-device
+# Objets connectés simulés sur l'ordinateur hôte (joignables depuis l'émulateur à l'adresse 10.0.2.2)
+pip install -q websockets >/dev/null 2>&1 || true
+python3 "$(dirname "$0")/simulateur-domotique.py" > "$SORTIE/simulateur.txt" 2>&1 &
+for i in $(seq 1 20); do grep -q "SIMULATEUR PRET" "$SORTIE/simulateur.txt" && break; sleep 1; done
+SIMU=false; grep -q "SIMULATEUR PRET" "$SORTIE/simulateur.txt" && SIMU=true
 adb shell settings put global window_animation_scale 0 || true
 adb shell input keyevent KEYCODE_WAKEUP || true
 adb shell wm dismiss-keyguard || true
@@ -11,9 +16,9 @@ adb install -r -g "$APK" || { echo "ECHEC installation"; exit 1; }
 adb logcat -c
 adb shell am start -n fr.superpapa/.MainActivity
 sleep 6; adb exec-out screencap -p > "$SORTIE/0-accueil.png"
-adb shell am start -n fr.superpapa/.MainActivity --ez autotest true --ez traduction "$TRAD" --es sha "$SHA"
+adb shell am start -n fr.superpapa/.MainActivity --ez autotest true --ez traduction "$TRAD" --es sha "$SHA" --ez simu "$SIMU"
 FIN=""; n=1
-for s in $(seq 1 160); do
+for s in $(seq 1 220); do
   sleep 2
   adb logcat -d -s SUPERPAPA:I > "$SORTIE/journal.txt"
   if [ $((s % 4)) -eq 0 ] && [ $n -lt 12 ]; then adb exec-out screencap -p > "$SORTIE/$n.png"; n=$((n+1)); fi

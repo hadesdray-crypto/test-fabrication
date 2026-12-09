@@ -9,10 +9,27 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <queries>
+        <package android:name="com.netatmo.netatmo" />
+        <package android:name="com.tplink.iot" />
+        <package android:name="com.tuya.smartlife" />
         <package android:name="com.ubercab.eats" />
         <package android:name="com.deliveroo.orderapp" />
+        <!-- Applis de domotique (vérifiées sur le Play Store) -->
+        <package android:name="com.amazon.dee.app" />
+        <package android:name="com.google.android.apps.chromecast.app" />
+        <package android:name="com.samsung.android.oneconnect" />
+        <package android:name="com.xiaomi.smarthome" />
+        <package android:name="com.philips.lighting.hue2" />
+        <package android:name="com.tplink.kasa_android" />
+        <package android:name="com.coolkit" />
+        <package android:name="com.ringapp" />
+        <intent><action android:name="android.intent.action.VOICE_COMMAND" /></intent>
+        <intent><action android:name="android.intent.action.ASSIST" /></intent>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
         <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
@@ -27,7 +44,8 @@
         android:icon="@mipmap/ic_launcher"
         android:label="Super Papa"
         android:theme="@style/Theme.SuperPapa"
-        android:usesCleartextTraffic="false">
+        android:networkSecurityConfig="@xml/reseau"
+        android:usesCleartextTraffic="true">
 
         <activity
             android:name=".MainActivity"
@@ -40,6 +58,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".CameraActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -56,5 +79,6 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".RecepteurInstall" android:exported="false" />
+        <receiver android:name=".RecepteurDomotique" android:exported="false" />
     </application>
 </manifest>

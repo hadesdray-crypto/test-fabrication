@@ -51,6 +51,13 @@ android {
 
 dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
+    // Domotique : requêtes http et websocket vers les appareils de la maison
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Caméras : lecteur vidéo (rtsp, hls, mp4)
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
+    implementation("androidx.media3:media3-exoplayer-rtsp:1.4.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
     // Traduction sur le téléphone, gratuite (modèles de langue téléchargés une fois)
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.google.mlkit:language-id:17.0.6")

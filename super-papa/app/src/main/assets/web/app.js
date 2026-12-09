@@ -16,7 +16,7 @@
   var CLE = "superpapa";
   var VIDE = {
     prenom: "", taches: [], rdv: [], equipe: [], cr: [], notesGuides: [], processus: [], projets: [], courses: [],
-    repas: {}, repasLivre: {}, restos: [], budget: [], papiers: [], dates: [], voyages: [], traductions: [], signalements: [], favoris: [],
+    repas: {}, repasLivre: {}, restos: [], domo: { appareils: [], scenes: [], progs: [], comptes: {} }, budget: [], papiers: [], dates: [], voyages: [], traductions: [], signalements: [], favoris: [],
     reglages: { voix: "", hauteur: 0.95, vitesse: 1, genre: "garcon", annonce: true, theme: "laiton" }
   };
   var D;
@@ -96,7 +96,7 @@
   // ---------- Navigation ----------
   var pile = []; // pages ouvertes (pour la flèche retour d'Android)
   var courant = null;
-  var ONGLETS = { accueil: 1, manager: 1, projets: 1, foyer: 1, outils: 1 };
+  var ONGLETS = { accueil: 1, manager: 1, projets: 1, foyer: 1, outils: 1, domotique: 1 };
   var modifie = false, apresConfirmation = null;
   function garde(action) {
     if (!modifie) { action(); return; }
@@ -129,6 +129,7 @@
   }
   function rafraichir() { var y = window.scrollY; rendre(); window.scrollTo(0, y); }
   function ongletDe(page) {
+    if (/^domo/.test(page)) return "domotique";
     var m = { accueil: "accueil", taches: "accueil", reglages: "accueil", voix: "accueil",
       manager: "manager", personne: "manager", guide: "manager", cr: "manager", crEdit: "manager", psy: "manager", psyCat: "manager", fiche: "manager",
       projets: "projets", projetEdit: "projets", idees: "projets",
@@ -1143,7 +1144,7 @@
     enregistre: function (ok) { toast(ok ? "Fichier enregistré." : "Enregistrement annulé."); if (ok && App._export) { D.derniereExport = aujourdhui(); sauver(); if (courant.page === "reglages") rafraichir(); } App._export = false; }
   };
   // Accès pour le test automatique
-  App._interne = { D: function () { return D; }, aller: aller, PAGES: PAGES, NOMS: NOMS_PAGES, texteDepuisZip: texteDepuisZip, lancerTraduction: lancerTraduction, inflerBrut: inflerBrut, TR: TR, sauver: sauver, charger: charger, prochaineDate: prochaineDate, calculVoiture: calculVoiture, courant: function () { return courant; }, pile: function () { return pile; } };
+  App._interne = { entete: entete, esc: esc, I: I, ico: ico, ouvrirFenetre: ouvrirFenetre, fermerFenetre: fermerFenetre, toast: toast, rafraichir: rafraichir, retour: retour, APRES: APRES, ouvrirLien: ouvrirLien, num: num, id: id, D: function () { return D; }, aller: aller, PAGES: PAGES, NOMS: NOMS_PAGES, texteDepuisZip: texteDepuisZip, lancerTraduction: lancerTraduction, inflerBrut: inflerBrut, TR: TR, sauver: sauver, charger: charger, prochaineDate: prochaineDate, calculVoiture: calculVoiture, courant: function () { return courant; }, pile: function () { return pile; } };
 
   // ---------- Démarrage ----------
   appliquerTheme();
