@@ -267,9 +267,11 @@ class MainActivity : Activity() {
         /** Pour le test : vraie mise à jour du contenu depuis la version publiée, puis retour à l'état normal. */
         @JavascriptInterface fun testMajContenu(sha: String) {
             Thread {
-                val m = MajContenu.manifesteTest(this@MainActivity, sha)
-                val err = MajContenu.installer(this@MainActivity, m, MajContenu.versionIntegree(this@MainActivity) + 100000) { }
-                val r = JSONObject().put("erreur", err ?: "").put("fichiers", m.optJSONArray("fichiers")?.length() ?: 0).put("utilise", MajContenu.utiliseTelechargement(this@MainActivity))
+                val r = try {
+                    val m = MajContenu.manifesteTest(this@MainActivity, sha)
+                    val err = MajContenu.installer(this@MainActivity, m, MajContenu.versionIntegree(this@MainActivity) + 100000) { }
+                    JSONObject().put("erreur", err ?: "").put("fichiers", m.optJSONArray("fichiers")?.length() ?: 0).put("utilise", MajContenu.utiliseTelechargement(this@MainActivity))
+                } catch (e: Exception) { JSONObject().put("erreur", e.toString()).put("fichiers", 0).put("utilise", false) }
                 appelerJs("App._test && App._test.majContenu && App._test.majContenu(" + JSONObject.quote(r.toString()) + ")")
             }.start()
         }

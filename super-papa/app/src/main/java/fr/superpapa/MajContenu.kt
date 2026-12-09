@@ -65,8 +65,8 @@ object MajContenu {
             for (i in 0 until fichiers.length()) {
                 val o = fichiers.getJSONObject(i)
                 val nom = o.getString("nom")
-                if (nom.contains("..") || nom.contains("/")) return "Nom de fichier refusé : $nom"
-                val f = File(tmp, nom)
+                if (nom.contains("..") || nom.startsWith("/") || nom.contains("\\")) return "Nom de fichier refusé : $nom"
+                val f = File(tmp, nom); f.parentFile?.mkdirs()
                 var erreur: String? = "Téléchargement impossible : vérifie Internet puis réessaie."
                 for (essai in 1..3) { // trois essais par fichier
                     if (telecharger(o.getString("url"), f) && sha256(f) == o.optString("sha256").lowercase()) { erreur = null; break }
@@ -86,9 +86,18 @@ object MajContenu {
     }
 
     /** Pour le test automatique : manifeste construit sur les fichiers livrés, téléchargés depuis la version publiée « sha ». */
+    /** Tous les fichiers de la page, sous-dossiers compris (ex. bijoux/…). */
+    private fun lister(c: Context, dossier: String, prefixe: String, sortie: MutableList<String>) {
+        for (nom in c.assets.list(dossier) ?: emptyArray()) {
+            val enfants = c.assets.list("$dossier/$nom")
+            if (enfants != null && enfants.isNotEmpty()) lister(c, "$dossier/$nom", "$prefixe$nom/", sortie) else sortie.add(prefixe + nom)
+        }
+    }
+
     fun manifesteTest(c: Context, sha: String): JSONObject {
         val l = JSONArray()
-        for (nom in c.assets.list("web") ?: emptyArray()) {
+        val noms = ArrayList<String>(); lister(c, "web", "", noms)
+        for (nom in noms) {
             if (nom == "version-web.txt") continue
             val md = MessageDigest.getInstance("SHA-256")
             c.assets.open("web/$nom").use { s -> val t = ByteArray(65536); var n = s.read(t); while (n > 0) { md.update(t, 0, n); n = s.read(t) } }

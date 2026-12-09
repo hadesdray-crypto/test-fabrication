@@ -116,9 +116,10 @@ jobs:
           n, sha = int(sys.argv[1]), sys.argv[2]
           base = "super-papa/app/src/main/assets/web"
           fichiers = []
-          for f in sorted(os.listdir(base)):
+          tous = sorted(os.path.relpath(os.path.join(r, n), base).replace(os.sep, "/") for r, _, ns in os.walk(base) for n in ns)
+          for f in tous:
               chemin = os.path.join(base, f)
-              if not os.path.isfile(chemin) or f == "version-web.txt": continue
+              if f == "version-web.txt": continue
               fichiers.append({"nom": f, "sha256": hashlib.sha256(open(chemin, "rb").read()).hexdigest(),
                                "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/" + sha + "/" + base + "/" + f})
           # Partie interne de l'appli (code du téléphone) : si elle a changé, il faut la nouvelle appli complète
