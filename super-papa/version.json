@@ -1,9 +1,17 @@
 {
- "code": 8,
- "nom": "1.0.8",
- "sha256": "37e77e4a68d1e29515e6009a09c30894ee50af72edb1cf41a517e8d0ef6e292e",
+ "code": 11,
+ "nom": "1.0.11",
+ "sha256": "c8ddde61fc6760d187f1a1b9c1a0d07d733c2ebe9febe6131c79c38ac5b6810e",
  "changes": [
-  "Flèche retour : à l'accueil, l'appli propose de quitter."
+  "Icônes bijoux dans toute l'appli et nouvelle icône sur l'écran d'accueil du téléphone",
+  "Mises à jour vérifiées à chaque ouverture et à chaque retour dans l'appli : la fenêtre s'ouvre toute seule",
+  "Copie automatique de tes données chaque jour, reprise toute seule si elles disparaissent",
+  "L'appli prévient avant de quitter une page où tu as écrit sans enregistrer",
+  "Tâches, papiers et dates modifiables en les touchant ; promesses et notes supprimables",
+  "Réglages : état des autorisations (rappels, agenda) et date de la dernière copie en fichier",
+  "Menus sans doublons : chaque fonction à un seul endroit",
+  "Accueil : rendez-vous ouvrables d'une touche, bouton pour en ajouter",
+  "Traducteur : indique exactement ce qu'il lit et prévient si un PDF dépasse 80 pages"
  ],
- "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/super-papa-1.0.8/Super-Papa.apk"
+ "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/super-papa-1.0.11/Super-Papa.apk"
 }
