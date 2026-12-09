@@ -1,0 +1,17 @@
+--------- beginning of system
+--------- beginning of main
+--------- beginning of kernel
+12-09 16:49:34.356  5504  5504 I SUPERPAPA: page: AUTOTEST moteur : Chrome/83.0.4103.106 · marges écran 16px / 16px · sans-gap=true (:4)
+12-09 16:49:34.356  5504  5504 I SUPERPAPA: page: AUTOTEST DEBUT (:4)
+12-09 16:49:45.220  5504  5504 I SUPERPAPA: page: AUTOTEST accès {"notifications":true,"agenda":true} (:4)
+12-09 16:49:45.228  5504  5504 I SUPERPAPA: page: AUTOTEST copie automatique faite au plus toutes les 2 minutes (:4)
+12-09 16:49:45.989  5504  5504 I SUPERPAPA: page: AUTOTEST bords {"pageHaut":48,"pageBas":1504,"libreHaut":48,"libreBas":1504,"android":30} (:4)
+12-09 16:49:51.625  5504  5504 I SUPERPAPA: page: AUTOTEST mise à jour dans l'appli OK (36 fichiers vérifiés) (:4)
+12-09 16:51:01.622  5504  5504 I SUPERPAPA: page: AUTOTEST domotique OK {"hue":2,"shelly":true,"wiz":true,"wizEtat":true,"yee":true,"tele":true,"ha":5,"haOn":true} (:4)
+12-09 16:51:34.682  5504  5504 I SUPERPAPA: page: AUTOTEST recherche Wi-Fi : 0 réponse(s) (:4)
+12-09 16:51:40.890  5504  5504 I SUPERPAPA: page: AUTOTEST lecture Word OK (:4)
+12-09 16:51:42.398  5504  5504 I SUPERPAPA: page: AUTOTEST voix trouvées : 21 (:4)
+12-09 16:51:42.407  5504  5504 I SUPERPAPA: page: AUTOTEST agenda du téléphone : 0 événement(s) (:4)
+12-09 16:51:45.469  5504  5504 I SUPERPAPA: page: AUTOTEST lecture photo OK : Good morning team (:4)
+12-09 16:52:17.409  5504  5504 I SUPERPAPA: page: AUTOTEST traduction OK : Bonjour équipe, la réunion est demain. (:4)
+12-09 16:54:43.122  5504  5504 I SUPERPAPA: page: AUTOTEST FIN OK (:8)
