@@ -134,7 +134,7 @@ class MainActivity : Activity() {
         traiterIntention(intent)
     }
 
-    override fun onDestroy() { Voix.arreterTout(); super.onDestroy() }
+    override fun onDestroy() { fenetreQuitter?.dismiss(); Voix.arreterTout(); super.onDestroy() }
 
     private fun traiterIntention(i: Intent?) {
         if (i?.getBooleanExtra("autotest", false) == true) {
@@ -177,11 +177,24 @@ class MainActivity : Activity() {
     @Deprecated("Retour Android : revient en arrière dans l'appli")
     override fun onBackPressed() {
         vue.evaluateJavascript("App.retour()") { r ->
-            if (r != "true") {
-                @Suppress("DEPRECATION")
-                super.onBackPressed()
-            }
+            if (r != "true") proposerDeQuitter()
         }
+    }
+
+    private var fenetreQuitter: android.app.AlertDialog? = null
+
+    /** À l'accueil, la flèche retour propose de quitter. La flèche retour pendant la fenêtre la referme. */
+    private fun proposerDeQuitter() {
+        if (isFinishing || fenetreQuitter?.isShowing == true) return
+        val f = android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+            .setTitle("Quitter l'application ?")
+            .setMessage("Tu veux fermer Super Papa ?")
+            .setNegativeButton("Rester", null)
+            .setPositiveButton("Quitter") { _, _ -> finishAffinity() }
+            .create()
+        f.setOnShowListener { f.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setTextColor(0xFFC9A45C.toInt()) }
+        fenetreQuitter = f
+        f.show()
     }
 
     @Deprecated("Résultats : dictée, fichier, enregistrement")

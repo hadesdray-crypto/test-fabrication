@@ -199,6 +199,7 @@ class MainActivity : Activity() {
             }
             return true
         }
+        @JavascriptInterface fun quitter() { principal.post { finishAffinity() } }
         @JavascriptInterface fun rapport(texte: String) { Log.i(ETIQUETTE, texte) }
         @JavascriptInterface fun connexionTikTok() { principal.post { montrerConnexion() } }
         @JavascriptInterface fun estConnecte(): Boolean = lecteur.estConnecte()

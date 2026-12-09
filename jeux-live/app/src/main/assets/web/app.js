@@ -253,7 +253,9 @@ var App = (function () {
     }
     var actif = document.querySelector(".ecran.actif");
     if (actif && actif.id !== "e-accueil") { ecran("accueil"); return true; }
-    return false; // Android ferme l'application
+    // Accueil (racine) : fenêtre de confirmation, puis fermeture par le pont natif.
+    dialogue("Quitter l'application ?", "Tu veux fermer Jeux Live ?", [["Rester", null, "gris"], ["Quitter", function () { natif("quitter"); }, "vert"]]);
+    return true;
   }
   function ouvertParHoraire() {
     if (dansLeJeu) return;

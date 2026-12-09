@@ -117,12 +117,27 @@ class MainActivity : Activity() {
     @Deprecated("Retour Android : revient en arrière dans l'appli")
     override fun onBackPressed() {
         vue.evaluateJavascript("App.retour()") { r ->
-            if (r != "true") {
-                @Suppress("DEPRECATION")
-                super.onBackPressed()
-            }
+            if (r != "true") proposerDeQuitter()
         }
     }
+
+    private var fenetreQuitter: android.app.AlertDialog? = null
+
+    /** À l'accueil, la flèche retour propose de quitter. La flèche retour pendant la fenêtre la referme. */
+    private fun proposerDeQuitter() {
+        if (isFinishing || fenetreQuitter?.isShowing == true) return
+        val f = android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+            .setTitle("Quitter l'application ?")
+            .setMessage("Tu veux fermer Heures sup ?")
+            .setNegativeButton("Rester", null)
+            .setPositiveButton("Quitter") { _, _ -> finishAffinity() }
+            .create()
+        f.setOnShowListener { f.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setTextColor(0xFF1E3A8A.toInt()) }
+        fenetreQuitter = f
+        f.show()
+    }
+
+    override fun onDestroy() { fenetreQuitter?.dismiss(); super.onDestroy() }
 
     @Deprecated("Résultat de la dictée")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
