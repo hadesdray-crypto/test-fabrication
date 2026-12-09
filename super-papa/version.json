@@ -1,1 +1,9 @@
-{"code": 0, "nom": "0", "sha256": "", "changes": [], "apk": ""}
+{
+ "code": 3,
+ "nom": "1.0.3",
+ "sha256": "69984f05ecd40d6727d9b3e94ea55f3fbacc2296fafd54a595db1a22c11ac340",
+ "changes": [
+  "Première version complète : Aujourd'hui (3 priorités, agenda, à venir, pensée du jour), Manager (équipe, 12 guides, comptes rendus, processus), Psychologie (30 fiches), Mes projets (faits, à faire, essentiels, idées), Foyer (calendrier, courses, repas, budget, activités enfants, papiers, dates), Outils (traducteur de fichiers, voyages avec tarifs), voix au choix, sauvegarde, mises à jour dans l'appli"
+ ],
+ "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/super-papa-1.0.3/Super-Papa.apk"
+}
