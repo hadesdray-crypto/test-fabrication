@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Super Papa</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="ecran" aria-live="polite"></main>
+<nav id="barre" aria-label="Menu principal">
+  <button data-onglet="accueil" class="onglet"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>Aujourd'hui</span></button>
+  <button data-onglet="manager" class="onglet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2"/></svg><span>Manager</span></button>
+  <button data-onglet="projets" class="onglet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4l7 3 7-3v12l-7 3-7-3"/></svg><span>Projets</span></button>
+  <button data-onglet="foyer" class="onglet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-5h4v5"/></svg><span>Foyer</span></button>
+  <button data-onglet="outils" class="onglet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><span>Outils</span></button>
+</nav>
+<div id="fenetre" class="fond-fenetre" hidden></div>
+<div id="toast" role="status" hidden></div>
+<script src="contenu-psy.js"></script>
+<script src="contenu-outils.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

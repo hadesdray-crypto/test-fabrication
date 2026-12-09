@@ -1,0 +1,67 @@
+/* Test automatique sur téléphone virtuel : toutes les pages, débordements, saisies, lecture de fichiers, traduction, voix. */
+(function () {
+  window.__autotest = true;
+  var ok = true, log = function (m) { console.log("AUTOTEST " + m); }, echec = function (m) { ok = false; log("ECHEC " + m); };
+  var I = App._interne, attente = [];
+  function etape(f, ms) { attente.push([f, ms || 150]); }
+  function suivant() { var e = attente.shift(); if (!e) return fin(); try { e[0](); } catch (x) { echec("exception " + x); } setTimeout(suivant, e[1]); }
+  var fini = false; function fin() { if (fini) return; fini = true; I.aller("accueil"); console.log("AUTOTEST FIN " + (ok ? "OK" : "ECHEC")); }
+  function deborde() {
+    var W = innerWidth, pb = [];
+    if (document.documentElement.scrollWidth > W + 1) pb.push("page large " + document.documentElement.scrollWidth + "/" + W);
+    document.querySelectorAll("#ecran *, #barre *").forEach(function (e) {
+      var q = e.getBoundingClientRect(); if (!q.width) return;
+      var x = e.parentElement, cache = false; while (x && x !== document.body) { if (/(auto|scroll|hidden)/.test(getComputedStyle(x).overflowX)) { cache = true; break; } x = x.parentElement; }
+      if (!cache && (q.right > W + 1 || q.left < -1)) pb.push(e.tagName + " " + (e.textContent || "").slice(0, 25));
+    });
+    return pb;
+  }
+  var j = new Date(); var js = j.getFullYear() + "-" + ("0" + (j.getMonth() + 1)).slice(-2) + "-" + ("0" + j.getDate()).slice(-2);
+  // 1. Saisies réelles par les formulaires
+  etape(function () { I.aller("taches"); var f = document.querySelector('[data-form="tache"]'); f.titre.value = "Tâche de test"; f.prio.checked = true; f.querySelector('[type=submit]').click(); });
+  etape(function () { if (!I.D().taches.some(function (t) { return t.titre === "Tâche de test" && t.prio; })) echec("ajout tâche"); I.aller("rdvEdit", { date: js }); var f = document.querySelector('[data-form="rdv"]'); f.titre.value = "Rendez-vous de test"; f.heure.value = "23:59"; f.querySelector('[type=submit]').click(); });
+  etape(function () { if (!I.D().rdv.some(function (r) { return r.titre === "Rendez-vous de test"; })) echec("ajout rendez-vous"); I.aller("manager"); document.querySelector('[data-act="ajouter-personne"]').click(); });
+  etape(function () { document.getElementById("np-nom").value = "Collaborateur test"; document.querySelector('[data-act="personne-ok"]').click(); });
+  etape(function () { if (!I.D().equipe.length) echec("ajout personne"); I.aller("projetEdit", {}); var f = document.querySelector('[data-form="projet"]'); f.titre.value = "Projet test"; f.cout.value = "1200"; f.essentiel.checked = true; f.querySelector('[type=submit]').click(); });
+  etape(function () { if (!I.D().projets.some(function (p) { return p.titre === "Projet test" && p.essentiel; })) echec("ajout projet"); I.aller("processusModele", { id: (window.CONTENU_PROCESSUS[0] || {}).id }); document.querySelector('[data-act="processus-depuis"]').click(); });
+  etape(function () { if (!I.D().processus.length) echec("processus depuis modèle"); document.querySelector('[data-act="voyage-nouveau"]') || I.aller("voyages"); document.querySelector('[data-act="voyage-nouveau"]').click(); });
+  etape(function () { var f = document.querySelector('[data-form="voyage"]'); f.destination.value = "Rome"; f.b_transport.value = "300"; f.b_logement.value = "450"; f.querySelector('[type=submit]').click(); });
+  etape(function () { var v = I.D().voyages.filter(function (x) { return x.destination === "Rome"; })[0]; if (!v) echec("voyage"); I.aller("budget"); var f = document.querySelector('[data-form="budget"]'); f.libelle.value = "Essai"; f.montant.value = "12,50"; f.querySelector('[type=submit]').click(); });
+  etape(function () { if (!I.D().budget.some(function (b) { return b.montant === 12.5; })) echec("budget virgule"); });
+  // 2. Persistance après rechargement des données
+  etape(function () { I.charger(); if (!I.D().taches.some(function (t) { return t.titre === "Tâche de test"; })) echec("données non gardées"); });
+  // 3. Toutes les pages, sans débordement
+  var params = { personne: function () { return { id: I.D().equipe[0].id }; }, guide: function () { return { id: window.CONTENU_MANAGER.guides[0].id }; }, processusModele: function () { return { id: window.CONTENU_PROCESSUS[0].id }; }, processusEdit: function () { return { id: I.D().processus[0].id }; }, psyCat: function () { return { cat: window.CONTENU_PSY.categories[0].id }; }, fiche: function () { var c = window.CONTENU_PSY.categories[0]; return { cat: c.id, fiche: c.fiches[0].id }; }, voyage: function () { return { id: I.D().voyages[0].id }; } };
+  Object.keys(I.PAGES).forEach(function (p) {
+    etape(function () { I.aller(p, params[p] ? params[p]() : {}); }, 120);
+    etape(function () { var pb = deborde(); if (pb.length) echec("débordement " + p + " : " + pb.slice(0, 3).join(" | ")); if (/undefined|NaN/.test(document.getElementById("ecran").innerText)) echec("texte suspect " + p); }, 30);
+  });
+  // 4. Flèche retour
+  etape(function () { I.aller("manager"); I.aller("psy"); I.aller("psyCat", { cat: window.CONTENU_PSY.categories[0].id }); App.retour(); if (I.courant().page !== "psy") echec("retour"); });
+  // 5. Fenêtre de mise à jour : bouton visible
+  etape(function () { App.resultatMaj(JSON.stringify({ nouvelle: true, nom: "9.9.9", changes: Array(40).fill("Amélioration de test assez longue pour remplir la fenêtre") })); }, 300);
+  etape(function () { var b = document.querySelector('[data-act="maj-installer"]').getBoundingClientRect(); if (b.bottom > innerHeight || b.top < 0) echec("bouton de mise à jour hors écran"); App.retour(); });
+  // 6. Lecture d'un fichier Word
+  etape(function () {
+    var bin = atob("UEsDBBQAAAAIAIBUiV3muHRrXgAAAGIAAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbBXMyw2DMAwA0FVQ7sSBQw8VnyVYIIpcQMR2FFsobI/6BnjT2ih3N1Y9hWc3+ODWZdqegto1yqyzO8zKF0DTgRTVS0FulH9SKZp6qTuUmK64I4whfCAJG7L19j8cLC9QSwMEFAAAAAgAgFSJXdJ7+qdyAAAAsAAAABEAAAB3b3JkL2RvY3VtZW50LnhtbG2OUQoCMQxErxJ6gK3+Lt3urwfwBNqghaRZ0mq7t5cIIog/b2CYYSasgwmeqDVLWdxxOrg1hj4nuT4YS4PBVOrcFzec+RdJu+lmUEOLJyQS6KKUgjfDqG9uv9nzHYERWy43yBWasKhKn/4U/WfNf+/EF1BLAQIUAxQAAAAIAIBUiV3muHRrXgAAAGIAAAATAAAAAAAAAAAAAACAAQAAAABbQ29udGVudF9UeXBlc10ueG1sUEsBAhQDFAAAAAgAgFSJXdJ7+qdyAAAAsAAAABEAAAAAAAAAAAAAAIABjwAAAHdvcmQvZG9jdW1lbnQueG1sUEsFBgAAAAACAAIAgAAAADABAAAAAA=="), o = new Uint8Array(bin.length); for (var k = 0; k < bin.length; k++) o[k] = bin.charCodeAt(k);
+    I.texteDepuisZip(o, "essai.docx").then(function (t) { if (t.indexOf("Hello world") < 0) echec("lecture Word : " + t); else log("lecture Word OK"); }).catch(function (e) { echec("lecture Word " + e); });
+  }, 1500);
+  // 7. Fonctions du téléphone : voix, rappels, agenda
+  etape(function () { var v = JSON.parse(Natif.voix() || "[]"); log("voix trouvées : " + v.length); Natif.rappels(JSON.stringify([{ quand: Date.now() + 86400000, titre: "Test", texte: "Rappel de test" }])); var a = Natif.agendaTelephone(Date.now(), Date.now() + 86400000); log("agenda du téléphone : " + (a === "null" ? "accès refusé" : JSON.parse(a).length + " événement(s)")); }, 500);
+  // 8. Lecture d'une photo (texte dessiné) puis traduction
+  etape(function () {
+    var c = document.createElement("canvas"); c.width = 900; c.height = 260; var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 900, 260); g.fillStyle = "#000"; g.font = "bold 64px sans-serif"; g.fillText("Good morning team", 40, 150);
+    var finLu = false;
+    App._test = { lu: function (r) { finLu = true; if (r.erreur || !/morning/i.test(r.texte || "")) echec("lecture photo : " + JSON.stringify(r)); else log("lecture photo OK : " + r.texte.replace(/\n/g, " ")); } };
+    Natif.lireImage(c.toDataURL("image/jpeg", 0.92));
+    attente.unshift([function () { if (!finLu) echec("lecture photo trop longue"); }, 10]);
+  }, 30000);
+  etape(function () {
+    var finT = false;
+    App._test.trad = function (r) { finT = true; if (r.erreur) { if (window.__exigerTraduction) echec("traduction : " + r.erreur); else log("traduction indisponible ici : " + r.erreur); } else if (!/bonjour|matin/i.test(r.texte)) echec("traduction inattendue : " + r.texte); else log("traduction OK : " + r.texte); };
+    Natif.traduire("Good morning team, the meeting is tomorrow.", "en", "fr");
+    attente.unshift([function () { if (!finT) { if (window.__exigerTraduction) echec("traduction trop longue"); else log("traduction non terminée (sans connexion ?)"); } }, 10]);
+  }, 150000);
+  log("DEBUT");
+  setTimeout(suivant, 500);
+})();
