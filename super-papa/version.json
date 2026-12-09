@@ -1,9 +1,9 @@
 {
- "code": 5,
- "nom": "1.0.5",
- "sha256": "495cec7a897de14bd79861eb7f259f9b38ac7cab9422c8d279d573b8168c709b",
+ "code": 6,
+ "nom": "1.0.6",
+ "sha256": "540c6394e4072dfcb041bc53237bd31050226cfd4a30032581910e58c5a00cf3",
  "changes": [
-  "Affichage corrigé sur les téléphones Android plus anciens (marges sur les côtés)"
+  "Affichage soigné sur les téléphones Android plus anciens (marges et espacements des boutons)"
  ],
- "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/super-papa-1.0.5/Super-Papa.apk"
+ "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/super-papa-1.0.6/Super-Papa.apk"
 }
