@@ -1,0 +1,26 @@
+--------- beginning of main
+--------- beginning of system
+12-09 13:05:21.099  3565  3674 I JEUXLIVE: AUTOTEST DEBUT jeux=ascension,montee,colline,course,tour,montee-solo
+12-09 13:05:22.646  3565  3674 I JEUXLIVE: AUTOTEST CAPTURE ascension
+12-09 13:05:35.073  3565  3674 I JEUXLIVE: AUTOTEST AFFICHAGE ascension visible=true couleurs=14 ecran=393x738
+12-09 13:05:35.073  3565  3674 I JEUXLIVE: AUTOTEST JEU ascension images=163 erreurs=0 cadeaux=242
+12-09 13:05:35.902  3565  3674 I JEUXLIVE: AUTOTEST CAPTURE montee
+12-09 13:05:48.178  3565  3674 I JEUXLIVE: AUTOTEST AFFICHAGE montee visible=true couleurs=19 ecran=393x738
+12-09 13:05:48.179  3565  3674 I JEUXLIVE: AUTOTEST JEU montee images=195 erreurs=0 cadeaux=290
+12-09 13:05:48.991  3565  3674 I JEUXLIVE: AUTOTEST CAPTURE colline
+12-09 13:06:01.265  3565  3674 I JEUXLIVE: AUTOTEST AFFICHAGE colline visible=true couleurs=19 ecran=393x738
+12-09 13:06:01.266  3565  3674 I JEUXLIVE: AUTOTEST JEU colline images=193 erreurs=0 cadeaux=294
+12-09 13:06:02.075  3565  3674 I JEUXLIVE: AUTOTEST CAPTURE course
+12-09 13:06:14.315  3565  3674 I JEUXLIVE: AUTOTEST AFFICHAGE course visible=true couleurs=20 ecran=393x738
+12-09 13:06:14.316  3565  3674 I JEUXLIVE: AUTOTEST JEU course images=219 erreurs=0 cadeaux=287
+12-09 13:06:15.125  3565  3674 I JEUXLIVE: AUTOTEST CAPTURE tour
+12-09 13:06:27.299  3565  3674 I JEUXLIVE: AUTOTEST AFFICHAGE tour visible=true couleurs=20 ecran=393x738
+12-09 13:06:27.299  3565  3674 I JEUXLIVE: AUTOTEST JEU tour images=189 erreurs=0 cadeaux=287
+12-09 13:06:28.111  3565  3674 I JEUXLIVE: AUTOTEST CAPTURE montee-solo
+12-09 13:06:40.339  3565  3674 I JEUXLIVE: AUTOTEST AFFICHAGE montee-solo visible=true couleurs=20 ecran=393x738
+12-09 13:06:40.339  3565  3674 I JEUXLIVE: AUTOTEST JEU montee-solo images=198 erreurs=0 cadeaux=294
+12-09 13:06:41.149  3565  3674 I JEUXLIVE: AUTOTEST JEUX OK
+12-09 13:07:31.153  3565  3674 I JEUXLIVE: AUTOTEST LECTURE messages=0 etat=en attente de ton live / Si ton live n'est pas encore démarré, c'est normal. Sinon vérifie ton nom TikTok (@tv_asahi_news).
+12-09 13:07:31.153  3565  3674 I JEUXLIVE: 
+12-09 13:07:31.153  3565  3674 I JEUXLIVE: Détails pour Claude : connexions {} · types {} · messages {} · erreurs 0
+12-09 13:07:31.154  3565  3674 I JEUXLIVE: AUTOTEST FIN OK

@@ -1,0 +1,6 @@
+--------- beginning of main
+12-09 13:18:31.437  3837  4177 I JEUXLIVE: AUTOTEST DEBUT jeux=ascension,montee,colline,course,tour,montee-solo
+12-09 13:18:33.174  3837  4177 I JEUXLIVE: AUTOTEST CAPTURE ascension
+12-09 13:18:45.342  3837  4177 I JEUXLIVE: AUTOTEST AFFICHAGE ascension visible=true couleurs=9 ecran=0x0
+12-09 13:18:45.342  3837  4177 I JEUXLIVE: AUTOTEST JEU ascension images=613 erreurs=0 cadeaux=414
+12-09 13:18:46.148  3837  4177 I JEUXLIVE: AUTOTEST CAPTURE montee

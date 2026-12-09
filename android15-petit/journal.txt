@@ -1,0 +1,25 @@
+--------- beginning of main
+12-09 13:05:32.425  2972  3213 I JEUXLIVE: AUTOTEST DEBUT jeux=ascension,montee,colline,course,tour,montee-solo
+12-09 13:05:34.031  2972  3213 I JEUXLIVE: AUTOTEST CAPTURE ascension
+12-09 13:05:46.894  2972  3213 I JEUXLIVE: AUTOTEST AFFICHAGE ascension visible=true couleurs=12 ecran=412x732
+12-09 13:05:46.894  2972  3213 I JEUXLIVE: AUTOTEST JEU ascension images=61 erreurs=0 cadeaux=320
+12-09 13:05:47.716  2972  3213 I JEUXLIVE: AUTOTEST CAPTURE montee
+12-09 13:05:59.982  2972  3213 I JEUXLIVE: AUTOTEST AFFICHAGE montee visible=true couleurs=19 ecran=412x732
+12-09 13:05:59.983  2972  3213 I JEUXLIVE: AUTOTEST JEU montee images=103 erreurs=0 cadeaux=425
+12-09 13:06:00.797  2972  3213 I JEUXLIVE: AUTOTEST CAPTURE colline
+12-09 13:06:13.040  2972  3213 I JEUXLIVE: AUTOTEST AFFICHAGE colline visible=true couleurs=14 ecran=412x732
+12-09 13:06:13.041  2972  3213 I JEUXLIVE: AUTOTEST JEU colline images=99 erreurs=0 cadeaux=450
+12-09 13:06:13.849  2972  3213 I JEUXLIVE: AUTOTEST CAPTURE course
+12-09 13:06:26.081  2972  3213 I JEUXLIVE: AUTOTEST AFFICHAGE course visible=true couleurs=18 ecran=412x732
+12-09 13:06:26.081  2972  3213 I JEUXLIVE: AUTOTEST JEU course images=125 erreurs=0 cadeaux=449
+12-09 13:06:26.894  2972  3213 I JEUXLIVE: AUTOTEST CAPTURE tour
+12-09 13:06:39.085  2972  3213 I JEUXLIVE: AUTOTEST AFFICHAGE tour visible=true couleurs=19 ecran=412x732
+12-09 13:06:39.089  2972  3213 I JEUXLIVE: AUTOTEST JEU tour images=110 erreurs=0 cadeaux=449
+12-09 13:06:39.928  2972  3213 I JEUXLIVE: AUTOTEST CAPTURE montee-solo
+12-09 13:06:52.172  2972  3213 I JEUXLIVE: AUTOTEST AFFICHAGE montee-solo visible=true couleurs=20 ecran=412x732
+12-09 13:06:52.172  2972  3213 I JEUXLIVE: AUTOTEST JEU montee-solo images=140 erreurs=0 cadeaux=450
+12-09 13:06:52.978  2972  3213 I JEUXLIVE: AUTOTEST JEUX OK
+12-09 13:07:42.979  2972  3213 I JEUXLIVE: AUTOTEST LECTURE messages=73 etat=ça marche, les messages du live arrivent / 65 messages lus depuis le début (cadeaux, likes, commentaires, arrivées).
+12-09 13:07:42.979  2972  3213 I JEUXLIVE: 
+12-09 13:07:42.979  2972  3213 I JEUXLIVE: Détails pour Claude : connexions {"webcast-ws.us.tiktok.com":48,"im-ws.tiktok.com":1} · types {"im_enter_room_resp":1,"hb":4,"msg":40,"vide":1} · messages {"WebcastChatMessage":13,"WebcastLikeMessage":4,"WebcastMemberMessage":48} · erreurs 3
+12-09 13:07:42.980  2972  3213 I JEUXLIVE: AUTOTEST FIN OK
