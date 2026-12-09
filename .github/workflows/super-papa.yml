@@ -28,7 +28,9 @@ jobs:
         working-directory: super-papa
         env:
           NUMERO_VERSION: ${{ github.run_number }}
-        run: gradle assembleRelease lintRelease --no-daemon --console=plain
+        run: |
+          echo "$NUMERO_VERSION" > app/src/main/assets/web/version-web.txt
+          gradle assembleRelease lintRelease --no-daemon --console=plain
       - name: Ranger l'APK
         run: cp super-papa/app/build/outputs/apk/release/app-release.apk Super-Papa.apk && ls -la Super-Papa.apk
       - uses: actions/upload-artifact@v4
@@ -45,6 +47,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { nom: "android15-pixel7", api: 35, cible: google_apis, profil: "pixel_7", trad: "false", indicatif: "false" }
           - { nom: "android14-pixel7pro", api: 34, cible: google_apis, profil: "pixel_7_pro", trad: "true", indicatif: "false" }
           - { nom: "android13-petit-nexus5", api: 33, cible: google_apis, profil: "Nexus 5", trad: "false", indicatif: "false" }
           - { nom: "android10-pixel3a", api: 29, cible: google_apis, profil: "pixel_3a", trad: "false", indicatif: "true" }
@@ -70,7 +73,7 @@ jobs:
           heap-size: 512M
           cores: 3
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash super-papa/outils/tester-emulateur.sh "${{ matrix.nom }}" Super-Papa.apk ${{ matrix.trad }}
+          script: bash super-papa/outils/tester-emulateur.sh "${{ matrix.nom }}" Super-Papa.apk ${{ matrix.trad }} ${{ github.sha }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "captures-${{ matrix.nom }}", path: captures }
@@ -108,7 +111,29 @@ jobs:
                "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/super-papa-1.0." + n + "/Super-Papa.apk"}
           json.dump(v, open("super-papa/version.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
           PY
-          git add super-papa/version.json
+          python3 - "$N" "${{ github.sha }}" <<'PY'
+          import json, sys, hashlib, os, glob
+          n, sha = int(sys.argv[1]), sys.argv[2]
+          base = "super-papa/app/src/main/assets/web"
+          fichiers = []
+          for f in sorted(os.listdir(base)):
+              chemin = os.path.join(base, f)
+              if not os.path.isfile(chemin) or f == "version-web.txt": continue
+              fichiers.append({"nom": f, "sha256": hashlib.sha256(open(chemin, "rb").read()).hexdigest(),
+                               "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/" + sha + "/" + base + "/" + f})
+          # Partie interne de l'appli (code du téléphone) : si elle a changé, il faut la nouvelle appli complète
+          h = hashlib.sha256()
+          for f in sorted(glob.glob("super-papa/app/src/main/java/**/*", recursive=True) + glob.glob("super-papa/app/src/main/res/**/*", recursive=True) + ["super-papa/app/src/main/AndroidManifest.xml", "super-papa/app/build.gradle.kts"]):
+              if os.path.isfile(f): h.update(f.encode()); h.update(open(f, "rb").read())
+          natif = h.hexdigest()
+          try: ancien = json.load(open("super-papa/web-version.json", encoding="utf-8"))
+          except Exception: ancien = {}
+          natifMin = ancien.get("natifMin", n) if ancien.get("natifHash") == natif else n
+          ch = json.load(open("super-papa/changements.json", encoding="utf-8"))
+          json.dump({"code": n, "natifMin": natifMin, "natifHash": natif, "changes": ch, "fichiers": fichiers},
+                    open("super-papa/web-version.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          PY
+          git add super-papa/version.json super-papa/web-version.json
           git -c user.name="Fabrication" -c user.email="noreply@github.com" commit -qm "Super Papa 1.0.$N publiée"
           git pull --rebase -q origin main || true
           git push

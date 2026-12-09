@@ -24,23 +24,55 @@ object Maj {
 
     private fun js(a: MainActivity, f: String, arg: String) = a.appelerJs("App.$f(${JSONObject.quote(arg)})")
 
+    @Volatile private var contenu: JSONObject? = null
+
+    /** Cherche d'abord une mise à jour faite directement dans l'appli (sans réinstaller), puis, seulement si besoin, une appli complète. */
     fun chercher(a: MainActivity) {
         Thread {
-            val texte = lireTexte(ADRESSE_VERSION + "?t=" + System.currentTimeMillis())
             val r = JSONObject()
-            if (texte == null) r.put("erreur", "Impossible de joindre le serveur. Vérifie Internet puis réessaie.")
+            val texteContenu = MajContenu.lire(MajContenu.ADRESSE + "?t=" + System.currentTimeMillis())
+            val texteAppli = lireTexte(ADRESSE_VERSION + "?t=" + System.currentTimeMillis())
+            if (texteContenu == null && texteAppli == null) r.put("erreur", "Impossible de joindre le serveur. Vérifie Internet puis réessaie.")
             else try {
-                val o = JSONObject(texte)
-                info = o
-                r.put("nom", if (o.optInt("code") > BuildConfig.VERSION_CODE) o.optString("nom") else BuildConfig.VERSION_NAME)
-                r.put("nouvelle", o.optInt("code") > BuildConfig.VERSION_CODE)
-                r.put("changes", o.optJSONArray("changes") ?: JSONArray())
+                val wc = texteContenu?.let { JSONObject(it) }
+                val ap = texteAppli?.let { JSONObject(it) }
+                contenu = null; info = null
+                val actif = MajContenu.versionActive(a)
+                when {
+                    wc != null && wc.optInt("code") > actif && BuildConfig.VERSION_CODE >= wc.optInt("natifMin") -> {
+                        contenu = wc
+                        r.put("nouvelle", true).put("type", "contenu").put("nom", "1.0." + wc.optInt("code")).put("changes", wc.optJSONArray("changes") ?: JSONArray())
+                    }
+                    ap != null && ap.optInt("code") > BuildConfig.VERSION_CODE -> {
+                        info = ap
+                        r.put("nouvelle", true).put("type", "appli").put("nom", ap.optString("nom")).put("changes", ap.optJSONArray("changes") ?: JSONArray())
+                    }
+                    else -> r.put("nouvelle", false).put("nom", "1.0." + maxOf(actif, BuildConfig.VERSION_CODE))
+                }
             } catch (e: Exception) { r.put("erreur", "Le fichier de version est illisible. Réessaie plus tard.") }
             js(a, "resultatMaj", r.toString())
         }.start()
     }
 
     fun installer(a: MainActivity) {
+        val wc = contenu
+        if (wc != null) {
+            if (occupe) return
+            occupe = true
+            Thread {
+                val err = MajContenu.installer(a, wc, null) { p -> a.appelerJs("App.progresMaj($p)") }
+                occupe = false
+                if (err != null) { js(a, "messageMaj", err); return@Thread }
+                contenu = null
+                a.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE).edit().putString("maj_faite", "1.0." + wc.optInt("code")).apply()
+                a.rechargerPage()
+            }.start()
+            return
+        }
+        installerAppli(a)
+    }
+
+    private fun installerAppli(a: MainActivity) {
         val i = info ?: return
         if (occupe) return
         if (Build.VERSION.SDK_INT >= 26 && !a.packageManager.canRequestPackageInstalls()) {

@@ -162,7 +162,7 @@ window.CONTENU_ACTIVITES = [
 { titre: "Séance de natation", ageMin: 4, ageMax: 16, duree: "1 h 30", cout: "Petit budget", lieu: "Dehors", description: "Profite de la piscine ou d'un lieu de baignade surveillé et joue dans l'eau avec lui." },
 { titre: "Course à pied à deux", ageMin: 10, ageMax: 18, duree: "45 min", cout: "Gratuit", lieu: "Dehors", description: "Courez à son rythme sur un parcours facile, en discutant. Pas de chrono obligatoire." },
 { titre: "Réparation d'un vélo ou d'un objet cassé", ageMin: 8, ageMax: 18, duree: "1 h 30", cout: "Petit budget", lieu: "Maison", description: "Diagnostiquez la panne et réparez ensemble. Il apprend à ne pas jeter trop vite." },
-{ titre: "Camping d'un week-end", ageMin: 6, ageMax: 18, duree: "Une journée", cout: "Budget moyen", lieu: "Dehors", description: "Choisissez un lieu, montez la tente et vivez simplement avec le feu de camp autorisé et des jeux." },
+{ titre: "Camping d'un week-end", ageMin: 6, ageMax: 18, duree: "Un week-end", cout: "Budget moyen", lieu: "Dehors", description: "Choisissez un lieu, montez la tente et vivez simplement avec le feu de camp autorisé et des jeux." },
 { titre: "Visite d'un lieu de ton enfance", ageMin: 6, ageMax: 18, duree: "2 h", cout: "Gratuit", lieu: "Dehors", description: "Montre-lui ton école, ta rue, ton terrain de jeu et raconte des anecdotes." },
 { titre: "Enregistrer un podcast ou une vidéo de famille", ageMin: 8, ageMax: 18, duree: "1 h 30", cout: "Gratuit", lieu: "Maison", description: "Choisissez un thème, interviewez-vous et gardez le souvenir." },
 { titre: "Initiation au jardinage", ageMin: 5, ageMax: 14, duree: "1 h 30", cout: "Petit budget", lieu: "Dehors", description: "Préparez un carré de potager, semez, arrosez, et récoltez plus tard." },

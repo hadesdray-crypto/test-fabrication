@@ -21,6 +21,9 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.graphics.Rect
+import android.view.WindowInsets
 import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
@@ -28,6 +31,7 @@ import java.io.File
 
 class MainActivity : Activity() {
     lateinit var vue: WebView
+    private lateinit var cadre: FrameLayout
     private val principal = Handler(Looper.getMainLooper())
     private var pageChargee = false
     private val enAttente = ArrayList<String>()
@@ -72,7 +76,7 @@ class MainActivity : Activity() {
             }
         }
         val chargeur = androidx.webkit.WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", androidx.webkit.WebViewAssetLoader.AssetsPathHandler(this)).build()
+            .addPathHandler("/assets/", MajContenu.Lecteur(this)).build()
         vue.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, req: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? =
                 chargeur.shouldInterceptRequest(req.url)
@@ -88,7 +92,22 @@ class MainActivity : Activity() {
                 enAttente.clear()
             }
         }
-        setContentView(vue)
+        // Cadre autour de la page : il laisse toujours la place aux barres et boutons d'Android (jamais de bouton de l'appli dessous)
+        cadre = FrameLayout(this)
+        cadre.setBackgroundColor(0xFF15181C.toInt())
+        cadre.addView(vue, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        cadre.setOnApplyWindowInsetsListener { v, ins ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val b = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                val clavier = ins.getInsets(WindowInsets.Type.ime())
+                v.setPadding(b.left, b.top, b.right, maxOf(b.bottom, clavier.bottom))
+            } else {
+                @Suppress("DEPRECATION")
+                v.setPadding(ins.systemWindowInsetLeft, ins.systemWindowInsetTop, ins.systemWindowInsetRight, ins.systemWindowInsetBottom)
+            }
+            ins
+        }
+        setContentView(cadre)
         vue.loadUrl("https://appassets.androidplatform.net/assets/web/index.html")
         Voix.demarrer(this)
         demanderAccesUneFois()
@@ -104,6 +123,7 @@ class MainActivity : Activity() {
             File(cacheDir, "partage").deleteRecursively()
             File(cacheDir, "photos").deleteRecursively()
             File(cacheDir, "traduction").deleteRecursively()
+            MajContenu.nettoyer(this)
             prefs.edit().putInt("version_nettoyee", BuildConfig.VERSION_CODE).apply()
         }
     }
@@ -120,10 +140,14 @@ class MainActivity : Activity() {
         if (i?.getBooleanExtra("autotest", false) == true) {
             i.removeExtra("autotest")
             if (i.getBooleanExtra("traduction", false)) appelerJs("window.__exigerTraduction = true;")
+            appelerJs("window.__sha = " + JSONObject.quote(i.getStringExtra("sha") ?: "") + ";")
             val script = assets.open("web/autotest.js").bufferedReader().use { it.readText() }
             appelerJs(script)
         }
     }
+
+    /** Repart aussitôt sur la nouvelle version après une mise à jour faite dans l'appli. */
+    fun rechargerPage() { principal.post { pageChargee = false; vue.clearCache(false); vue.reload() } }
 
     fun appelerJs(script: String) {
         principal.post { if (pageChargee) vue.evaluateJavascript(script, null) else enAttente.add(script) }
@@ -186,7 +210,50 @@ class MainActivity : Activity() {
     }
 
     inner class Pont {
-        @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+        @JavascriptInterface fun version(): String = "1.0." + maxOf(BuildConfig.VERSION_CODE, MajContenu.versionActive(this@MainActivity))
+        @JavascriptInterface fun majFaite(): String {
+            val p = getSharedPreferences(PREFS, MODE_PRIVATE); val v = p.getString("maj_faite", "") ?: ""
+            if (v.isNotEmpty()) p.edit().remove("maj_faite").apply(); return v
+        }
+        /** Couleurs du thème choisi : fond derrière les barres d'Android et icônes claires ou foncées. */
+        @JavascriptInterface fun couleurs(fond: String, clair: Boolean) {
+            principal.post {
+                try {
+                    val c = android.graphics.Color.parseColor(fond)
+                    cadre.setBackgroundColor(c); vue.setBackgroundColor(c)
+                    @Suppress("DEPRECATION") run { window.statusBarColor = c; window.navigationBarColor = c }
+                    if (Build.VERSION.SDK_INT >= 30) window.insetsController?.setSystemBarsAppearance(
+                        if (clair) android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS else 0,
+                        android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+                } catch (e: Exception) { }
+            }
+        }
+        /** Ouvre l'appli d'un service (livraison de repas, courses) si elle est installée, sinon son site. */
+        @JavascriptInterface fun ouvrirAppli(paquets: String, site: String): Boolean {
+            for (p in paquets.split(',').map { it.trim() }.filter { it.isNotEmpty() }) {
+                val i = packageManager.getLaunchIntentForPackage(p)
+                if (i != null) { principal.post { try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { ouvrirExterne(site) } }; return true }
+            }
+            principal.post { ouvrirExterne(site) }
+            return false
+        }
+        /** Pour le test : la page est-elle bien entre les barres d'Android ? */
+        @JavascriptInterface fun bords(): String {
+            val r = Rect(); vue.getWindowVisibleDisplayFrame(r)
+            val pos = IntArray(2); vue.getLocationOnScreen(pos)
+            return JSONObject().put("pageHaut", pos[1]).put("pageBas", pos[1] + vue.height).put("libreHaut", r.top).put("libreBas", r.bottom).put("android", Build.VERSION.SDK_INT).toString()
+        }
+        /** Pour le test : vraie mise à jour du contenu depuis la version publiée, puis retour à l'état normal. */
+        @JavascriptInterface fun testMajContenu(sha: String) {
+            Thread {
+                val m = MajContenu.manifesteTest(this@MainActivity, sha)
+                val err = MajContenu.installer(this@MainActivity, m, MajContenu.versionIntegree(this@MainActivity) + 100000) { }
+                val r = JSONObject().put("erreur", err ?: "").put("fichiers", m.optJSONArray("fichiers")?.length() ?: 0).put("utilise", MajContenu.utiliseTelechargement(this@MainActivity))
+                appelerJs("App._test && App._test.majContenu && App._test.majContenu(" + JSONObject.quote(r.toString()) + ")")
+            }.start()
+        }
+        @JavascriptInterface fun sourcePage(): String = if (MajContenu.utiliseTelechargement(this@MainActivity)) "telechargee" else "integree"
+        @JavascriptInterface fun effacerTestMaj() { MajContenu.effacer(this@MainActivity) }
 
         @JavascriptInterface fun dicter() {
             principal.post {

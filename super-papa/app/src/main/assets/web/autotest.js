@@ -41,6 +41,29 @@
   // 5. Fenêtre de mise à jour : bouton visible
   etape(function () { App.resultatMaj(JSON.stringify({ nouvelle: true, nom: "9.9.9", changes: Array(40).fill("Amélioration de test assez longue pour remplir la fenêtre") })); }, 300);
   etape(function () { var b = document.querySelector('[data-act="maj-installer"]').getBoundingClientRect(); if (b.bottom > innerHeight || b.top < 0) echec("bouton de mise à jour hors écran"); App.retour(); });
+  // 5b. Jamais de bouton sous les barres d'Android
+  etape(function () { if (!Natif.bords) return; var b = JSON.parse(Natif.bords()); log("bords " + JSON.stringify(b)); if (b.pageBas > b.libreBas + 1 || b.pageHaut < b.libreHaut - 1) echec("page sous les barres d'Android " + JSON.stringify(b)); var nav = document.getElementById("barre").getBoundingClientRect(); if (nav.bottom > innerHeight + 1) echec("barre du bas coupée"); });
+  // 5c. Livraison de repas : restaurant habituel et prix dans le budget
+  etape(function () { I.aller("repas"); document.querySelector('[data-act="resto-ajout"]').click(); }, 200);
+  etape(function () { document.getElementById("rs-nom").value = "Pizzeria test"; document.getElementById("rs-plat").value = "Margherita"; document.getElementById("rs-prix").value = "14,90"; document.querySelector('[data-act="resto-ok"]').click(); });
+  etape(function () { var r = I.D().restos.filter(function (x) { return x.nom === "Pizzeria test"; })[0]; if (!r || r.prix !== 14.9) echec("restaurant habituel"); if (!document.querySelector('[data-act="resto-commander"]')) echec("bouton Commander absent"); var f = document.querySelector('[data-form="repas"]'); f.lundi.value = "Pizza"; f.livre_lundi.checked = true; f.querySelector('[type=submit]').click(); });
+  etape(function () { if (!I.D().repasLivre.lundi || I.D().repas.lundi !== "Pizza") echec("menu livré"); });
+  // 5d. Vraie mise à jour faite dans l'appli (téléchargement, vérification, remplacement), puis retour à l'état normal
+  etape(function () {
+    if (!window.__sha || !Natif.testMajContenu) { log("mise à jour dans l'appli : test non lancé (pas de version publiée)"); return; }
+    var finM = false;
+    App._test = App._test || {};
+    App._test.majContenu = function (s) {
+      finM = true; var r = JSON.parse(s);
+      if (r.erreur || !r.utilise || r.fichiers < 5) { echec("mise à jour dans l'appli : " + s); return; }
+      if (Natif.sourcePage() !== "telechargee") echec("pages non servies depuis la mise à jour");
+      var x = new XMLHttpRequest(); x.open("GET", "/assets/web/app.js?t=" + Date.now(), false); x.send();
+      if (x.status !== 200 || x.responseText.indexOf("Super Papa") < 0) echec("fichier mis à jour illisible"); else log("mise à jour dans l'appli OK (" + r.fichiers + " fichiers vérifiés)");
+      Natif.effacerTestMaj();
+    };
+    Natif.testMajContenu(window.__sha);
+    attente.unshift([function () { if (!finM) echec("mise à jour dans l'appli trop longue"); }, 10]);
+  }, 40000);
   // 6. Lecture d'un fichier Word
   etape(function () {
     var bin = atob("UEsDBBQAAAAIAIBUiV3muHRrXgAAAGIAAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbBXMyw2DMAwA0FVQ7sSBQw8VnyVYIIpcQMR2FFsobI/6BnjT2ih3N1Y9hWc3+ODWZdqegto1yqyzO8zKF0DTgRTVS0FulH9SKZp6qTuUmK64I4whfCAJG7L19j8cLC9QSwMEFAAAAAgAgFSJXdJ7+qdyAAAAsAAAABEAAAB3b3JkL2RvY3VtZW50LnhtbG2OUQoCMQxErxJ6gK3+Lt3urwfwBNqghaRZ0mq7t5cIIog/b2CYYSasgwmeqDVLWdxxOrg1hj4nuT4YS4PBVOrcFzec+RdJu+lmUEOLJyQS6KKUgjfDqG9uv9nzHYERWy43yBWasKhKn/4U/WfNf+/EF1BLAQIUAxQAAAAIAIBUiV3muHRrXgAAAGIAAAATAAAAAAAAAAAAAACAAQAAAABbQ29udGVudF9UeXBlc10ueG1sUEsBAhQDFAAAAAgAgFSJXdJ7+qdyAAAAsAAAABEAAAAAAAAAAAAAAIABjwAAAHdvcmQvZG9jdW1lbnQueG1sUEsFBgAAAAACAAIAgAAAADABAAAAAA=="), o = new Uint8Array(bin.length); for (var k = 0; k < bin.length; k++) o[k] = bin.charCodeAt(k);

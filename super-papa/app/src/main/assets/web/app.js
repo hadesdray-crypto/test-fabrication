@@ -16,7 +16,7 @@
   var CLE = "superpapa";
   var VIDE = {
     prenom: "", taches: [], rdv: [], equipe: [], cr: [], notesGuides: [], processus: [], projets: [], courses: [],
-    repas: {}, budget: [], papiers: [], dates: [], voyages: [], traductions: [], signalements: [], favoris: [],
+    repas: {}, repasLivre: {}, restos: [], budget: [], papiers: [], dates: [], voyages: [], traductions: [], signalements: [], favoris: [],
     reglages: { voix: "", hauteur: 0.95, vitesse: 1, genre: "garcon", annonce: true, theme: "laiton" }
   };
   var D;
@@ -144,6 +144,7 @@
     var tel = agendaTel(jour);
     tel.forEach(function (e) {
       var dd = new Date(e.debut);
+      if (e.journee && dd.toISOString().slice(0, 10) !== jour) return;
       var h = e.journee ? "" : pad(dd.getHours()) + ":" + pad(dd.getMinutes());
       if (!l.some(function (x) { return x.titre === e.titre && x.heure === h; })) l.push({ heure: h, titre: e.titre, lieu: e.lieu, cat: "Téléphone" });
     });
@@ -179,7 +180,7 @@
       var d = dateDe(p); d.setDate(d.getDate() - 3); d.setHours(9, 0, 0, 0);
       if (d.getTime() > now) l.push({ quand: d.getTime(), titre: x.titre, texte: "Dans 3 jours. Pense à préparer quelque chose." });
     });
-    D.taches.forEach(function (t) { if (!t.fait && t.date && t.heure) { var h = t.heure.split(":"); var d = dateDe(t.date); d.setHours(+h[0], +h[1], 0, 0); if (d.getTime() > now) l.push({ quand: d.getTime(), titre: "À faire : " + t.titre, texte: "C'est l'heure." }); } });
+    D.taches.forEach(function (t) { if (!t.fait && t.heure) { var h = t.heure.split(":"); var d = dateDe(t.date || aujourdhui()); d.setHours(+h[0], +h[1], 0, 0); if (d.getTime() > now) l.push({ quand: d.getTime(), titre: "À faire : " + t.titre, texte: "C'est l'heure." }); } });
     try { N.rappels(JSON.stringify(l)); } catch (e) { }
   }
   function prochaineDate(md) { // "MM-JJ" ou "AAAA-MM-JJ" : prochaine occurrence annuelle
@@ -204,8 +205,9 @@
   function majBoutonLire() { $$('[data-act="lire"]').forEach(function (b) { b.innerHTML = Voix.parle ? I.stop : I.ecouter; b.setAttribute("aria-label", Voix.parle ? "Arrêter la lecture" : "Écouter cette page"); }); }
   function texteALire() {
     var z = $("#ecran"); var c = z.cloneNode(true);
-    $$("button, input, select, textarea, .surtitre, script", c).forEach(function (e) { e.remove(); });
-    return c.innerText.replace(/\n{2,}/g, ".\n").replace(/\s+/g, " ").trim();
+    $$(".rond, .bouton, .retour, input, select, textarea, .surtitre, script, svg, .etiquette", c).forEach(function (e) { e.remove(); });
+    $$("h1, h2, h3, p, li, b, .question, .doux, .ligne, .tuile, .carte", c).forEach(function (e) { e.appendChild(document.createTextNode(". ")); });
+    return (c.textContent || "").replace(/\s+/g, " ").replace(/(\s*\.\s*){2,}/g, ". ").replace(/:\s*\./g, " :").trim();
   }
 
   // ---------- Fenêtres (toujours défilantes, boutons toujours visibles) ----------
@@ -239,7 +241,7 @@
     var avenir = aVenir();
     if (avenir.length) {
       h += '<section class="section"><h2>À venir</h2><div class="liste">';
-      avenir.slice(0, 5).forEach(function (a) { h += '<button class="ligne" data-act="aller" data-page="' + a.page + '"><div class="corps"><b>' + esc(a.titre) + '</b><span class="doux petit">' + esc(a.quand) + '</span></div><span class="etiquette ' + (a.j <= 7 ? "alerte" : "neutre") + '">' + (a.j === 0 ? "Aujourd'hui" : "J-" + a.j) + '</span></button>'; });
+      avenir.slice(0, 6).forEach(function (a) { h += '<button class="ligne" data-act="aller" data-page="' + a.page + '"><div class="corps"><b>' + esc(a.titre) + '</b><span class="doux petit">' + esc(a.quand) + '</span></div><span class="etiquette ' + (a.j <= 7 ? "alerte" : "neutre") + '">' + (a.j < 0 ? "En retard" : a.j === 0 ? "Aujourd'hui" : "J-" + a.j) + '</span></button>'; });
       h += '</div></section>';
     }
     var fj = ficheDuJour();
@@ -251,7 +253,9 @@
   };
   function aVenir() {
     var l = [];
-    D.papiers.forEach(function (p) { var n = joursAvant(p.echeance); if (n >= 0 && n <= 60) l.push({ titre: p.titre, quand: "Échéance le " + dateCourte(p.echeance), j: n, page: "papiers" }); });
+    D.papiers.forEach(function (p) { var n = joursAvant(p.echeance); if (n <= 60) l.push({ titre: p.titre, quand: (n < 0 ? "Échéance dépassée depuis le " : "Échéance le ") + dateCourte(p.echeance), j: n, page: "papiers" }); });
+    D.taches.forEach(function (t) { var n = joursAvant(t.date); if (!t.fait && t.date && n < 0) l.push({ titre: t.titre, quand: "En retard depuis le " + dateCourte(t.date), j: n, page: "taches" }); });
+    D.cr.forEach(function (c) { (c.actions || []).forEach(function (a) { var n = joursAvant(a.quand); if (!a.fait && a.quand && n <= 7) l.push({ titre: "Action : " + a.t + (a.qui ? " (" + a.qui + ")" : ""), quand: (n < 0 ? "En retard depuis le " : "Pour le ") + dateCourte(a.quand), j: n, page: "cr" }); }); });
     D.dates.forEach(function (d) { var p = prochaineDate(d.date); var n = joursAvant(p); if (n >= 0 && n <= 30) l.push({ titre: d.titre, quand: dateLongue(p), j: n, page: "dates" }); });
     D.rdv.forEach(function (r) { var n = joursAvant(r.date); if (n >= 1 && n <= 7) l.push({ titre: r.titre, quand: dateLongue(r.date) + (r.heure ? " à " + r.heure : ""), j: n, page: "calendrier" }); });
     D.equipe.forEach(function (p) { var n = joursAvant(p.prochain); if (n >= 0 && n <= 7) l.push({ titre: "Entretien : " + p.nom, quand: dateLongue(p.prochain), j: n, page: "manager" }); });
@@ -451,7 +455,7 @@
     var x = p.id ? trouver(D.projets, p.id) : null;
     var v = x || { titre: p.titre || "", cat: p.cat || "Famille", duree: "", cout: "", ageLimite: "", lien: "", notes: p.desc || "", essentiel: false, statut: p.statut || "afaire", etapes: [] };
     var h = entete("Mes projets", x ? x.titre : "Nouveau projet", {});
-    h += '<form class="form" data-form="projet" data-id="' + (x ? x.id : "") + '"><label class="champ">Projet<input name="titre" value="' + esc(v.titre) + '" required maxlength="120"></label><div class="ligne-champs"><label class="champ">Catégorie<select name="cat">' + CATS_PROJETS.map(function (c) { return '<option' + (v.cat === c ? " selected" : "") + '>' + c + '</option>'; }).join("") + '</select></label><label class="champ">Où j\'en suis<select name="statut"><option value="afaire"' + (v.statut !== "fait" ? " selected" : "") + '>À faire</option><option value="fait"' + (v.statut === "fait" ? " selected" : "") + '>Déjà fait</option></select></label></div><div class="ligne-champs"><label class="champ">Temps nécessaire<input name="duree" value="' + esc(v.duree) + '" maxlength="40" placeholder="Ex. : 2 semaines"></label><label class="champ">Coût (€)<input name="cout" value="' + esc(v.cout) + '" maxlength="30" inputmode="decimal" placeholder="Ex. : 1500"></label></div><div class="ligne-champs"><label class="champ">Jusqu\'à quel âge<input name="ageLimite" value="' + esc(v.ageLimite) + '" maxlength="20" inputmode="numeric" placeholder="Vide = aucun"></label><label class="champ">Lien utile<input name="lien" type="url" value="' + esc(v.lien) + '" maxlength="400" placeholder="https://…"></label></div><label class="champ">Notes, étapes, idées<textarea name="notes">' + esc(v.notes) + '</textarea></label><label class="bascule"><input type="checkbox" name="essentiel"' + (v.essentiel ? " checked" : "") + '>Essentiel : je ne veux surtout pas le manquer</label><button class="bouton plein" type="submit">' + I.sauve + 'Enregistrer</button></form>';
+    h += '<form class="form" data-form="projet" data-id="' + (x ? x.id : "") + '"><label class="champ">Projet<input name="titre" value="' + esc(v.titre) + '" required maxlength="120"></label><div class="ligne-champs"><label class="champ">Catégorie<select name="cat">' + CATS_PROJETS.map(function (c) { return '<option' + (v.cat === c ? " selected" : "") + '>' + c + '</option>'; }).join("") + '</select></label><label class="champ">Où j\'en suis<select name="statut"><option value="afaire"' + (v.statut !== "fait" ? " selected" : "") + '>À faire</option><option value="fait"' + (v.statut === "fait" ? " selected" : "") + '>Déjà fait</option></select></label></div><div class="ligne-champs"><label class="champ">Temps nécessaire<input name="duree" value="' + esc(v.duree) + '" maxlength="40" placeholder="Ex. : 2 semaines"></label><label class="champ">Coût (€)<input name="cout" value="' + esc(v.cout) + '" maxlength="30" inputmode="decimal" placeholder="Ex. : 1500"></label></div><div class="ligne-champs"><label class="champ">Jusqu\'à quel âge<input name="ageLimite" value="' + esc(v.ageLimite) + '" maxlength="20" inputmode="numeric" placeholder="Vide = aucun"></label><label class="champ">Lien utile<input name="lien" inputmode="url" value="' + esc(v.lien) + '" maxlength="400" placeholder="https://…"></label></div><label class="champ">Notes, étapes, idées<textarea name="notes">' + esc(v.notes) + '</textarea></label><label class="bascule"><input type="checkbox" name="essentiel"' + (v.essentiel ? " checked" : "") + '>Essentiel : je ne veux surtout pas le manquer</label><button class="bouton plein" type="submit">' + I.sauve + 'Enregistrer</button></form>';
     if (x && x.lien) h += '<button class="bouton second" data-act="ouvrir" data-url="' + esc(x.lien) + '">' + I.lien + 'Ouvrir le lien</button>';
     if (x) h += '<div class="boutons">' + (x.statut !== "fait" ? '<button class="bouton second" data-act="projet-fait" data-id="' + x.id + '">C\'est fait !</button>' : "") + '<button class="bouton danger" data-act="suppr" data-liste="projets" data-id="' + x.id + '" data-retour="1">' + I.poubelle + 'Supprimer</button></div>';
     return h;
@@ -462,7 +466,7 @@
     var cats = []; IDEES.forEach(function (x) { if (cats.indexOf(x.categorie) < 0) cats.push(x.categorie); });
     var h = entete("Mes projets", "Idées de projets", { sous: "Touche une idée pour l'ajouter, puis complète durée, coût et âge." });
     h += '<label class="champ">Catégorie<select data-act="cat-idees"><option value="">Toutes</option>' + cats.map(function (c) { return '<option' + (c === cat ? " selected" : "") + '>' + esc(c) + '</option>'; }).join("") + '</select></label><div class="liste">';
-    l.forEach(function (x) { var deja = D.projets.some(function (q) { return q.titre === x.titre; }); h += '<button class="ligne" data-act="aller" data-page="projetEdit" data-titre="' + esc(x.titre) + '" data-cat="' + esc(x.categorie) + '" data-desc="' + esc(x.description) + '"><div class="corps"><b>' + esc(x.titre) + '</b><span class="doux petit">' + esc(x.description) + '</span></div>' + (deja ? '<span class="etiquette neutre">Déjà</span>' : '<span class="etiquette">' + esc(x.categorie) + '</span>') + '</button>'; });
+    l.forEach(function (x) { var dej = D.projets.filter(function (q) { return q.titre === x.titre; })[0], deja = !!dej; h += '<button class="ligne" data-act="aller" data-page="projetEdit"' + (dej ? ' data-id="' + dej.id + '"' : "") + ' data-titre="' + esc(x.titre) + '" data-cat="' + esc(x.categorie) + '" data-desc="' + esc(x.description) + '"><div class="corps"><b>' + esc(x.titre) + '</b><span class="doux petit">' + esc(x.description) + '</span></div>' + (deja ? '<span class="etiquette neutre">Déjà</span>' : '<span class="etiquette">' + esc(x.categorie) + '</span>') + '</button>'; });
     return h + '</div>';
   };
 
@@ -474,7 +478,7 @@
     h += '<div class="carte tirets"><p class="doux"><b style="color:var(--texte)">Idée du jour :</b> ' + esc(activiteDuJour()) + '</p></div>';
     return h;
   };
-  function activiteDuJour() { if (!ACT.length) return ""; var d = new Date(); var a = ACT[(d.getDate() * 7 + d.getMonth()) % ACT.length]; return a.titre + " — " + a.description; }
+  function activiteDuJour() { if (!ACT.length) return ""; var d = new Date(); var n = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000); var a = ACT[n % ACT.length]; return a.titre + " — " + a.description; }
   PAGES.courses = function () {
     var h = entete("Foyer", "Courses", {});
     h += '<form class="boutons" data-form="course"><input name="t" placeholder="Ajouter un article" required maxlength="80" style="flex:1 1 160px"><button class="bouton" type="submit" style="flex:0 0 auto">Ajouter</button></form><button class="bouton discret" data-act="dicter-course">' + I.micro + 'Dicter la liste (« pain, lait, œufs »)</button>';
@@ -482,12 +486,26 @@
     h += '<div class="liste">' + (l.length ? l.map(function (x) { return '<label class="ligne"><input type="checkbox" class="coche" data-act="course" data-id="' + x.id + '"' + (x.fait ? " checked" : "") + '><div class="corps"><b style="' + (x.fait ? "text-decoration:line-through;color:var(--doux)" : "") + '">' + esc(x.t) + '</b></div></label>'; }).join("") : '<div class="vide">Liste vide.</div>') + '</div>';
     if (D.courses.some(function (x) { return x.fait; })) h += '<button class="bouton danger" data-act="courses-vider">Retirer les articles pris</button>';
     if (D.courses.length) h += '<button class="bouton discret" data-act="partager-courses">Partager la liste</button>';
+    h += '<section class="section"><h2>Faire livrer ou préparer les courses</h2><div class="grille2">' + DRIVES.map(function (x) { return '<button class="tuile" data-act="drive" data-url="' + esc(x[1]) + '" style="min-height:60px"><b>' + esc(x[0]) + '</b><span>Drive ou livraison</span></button>'; }).join("") + '</div><p class="doux petit">Astuce : « Partager la liste » puis colle-la dans la recherche du site.</p></section>';
     return h;
   };
   var JSEM = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+  var SERVICES = [
+    { id: "ubereats", nom: "Uber Eats", paquets: "com.ubercab.eats", site: "https://www.ubereats.com/fr" },
+    { id: "deliveroo", nom: "Deliveroo", paquets: "com.deliveroo.orderapp", site: "https://deliveroo.fr/fr/" },
+    { id: "justeat", nom: "Just Eat", paquets: "", site: "https://www.just-eat.fr/" }
+  ];
+  var DRIVES = [["Carrefour", "https://www.carrefour.fr/"], ["E.Leclerc Drive", "https://www.leclercdrive.fr/"], ["Auchan", "https://www.auchan.fr/"], ["Intermarché", "https://www.intermarche.com/"]];
+  function service(i) { for (var k = 0; k < SERVICES.length; k++) if (SERVICES[k].id === i) return SERVICES[k]; return null; }
+  function ouvrirService(i) { var sv = service(i); if (!sv) return; if (N && N.ouvrirAppli) N.ouvrirAppli(sv.paquets, sv.site); else ouvrirLien(sv.site); }
   PAGES.repas = function () {
-    var h = entete("Foyer", "Repas de la semaine", {});
-    h += '<form class="form" data-form="repas">' + JSEM.map(function (j) { return '<label class="champ" style="text-transform:capitalize">' + j + '<input name="' + j + '" value="' + esc(D.repas[j] || "") + '" maxlength="120" placeholder="Repas du soir"></label>'; }).join("") + '<div class="boutons"><button class="bouton" type="submit">' + I.sauve + 'Enregistrer</button><button class="bouton discret" type="button" data-act="repas-hasard">' + I.ampoule + 'Remplir les cases vides</button></div></form>';
+    var h = entete("Foyer", "Repas de la semaine", { sous: "Cuisiné ou livré : tout au même endroit." });
+    h += '<section class="section"><h2>Commander un repas</h2><div class="grille3">' + SERVICES.map(function (sv) { return '<button class="tuile" data-act="service" data-id="' + sv.id + '" style="min-height:64px;align-items:center;justify-content:center;text-align:center"><b>' + esc(sv.nom) + '</b></button>'; }).join("") + '</div><p class="doux petit">Ouvre l\'appli du service si elle est sur le téléphone, sinon son site. La commande et le paiement se font chez le service.</p></section>';
+    h += '<section class="section"><div class="section-tete"><h2>Mes restaurants</h2><button class="retour" data-act="resto-ajout">' + I.plus + 'Ajouter</button></div><div class="liste">';
+    if (!D.restos.length) h += '<div class="vide">Garde ici tes restaurants habituels avec le plat que tu prends : une touche pour recommander.</div>';
+    D.restos.forEach(function (r) { var sv = service(r.service); h += '<div class="ligne"><div class="corps"><b>' + esc(r.nom) + '</b><span class="doux petit">' + esc([sv ? sv.nom : "", r.plat, r.prix ? euros(r.prix) : ""].filter(Boolean).join(" · ")) + '</span></div><button class="bouton" style="min-height:40px;padding:6px 12px;font-size:13px" data-act="resto-commander" data-id="' + r.id + '">Commander</button><button class="rond" data-act="suppr" data-liste="restos" data-id="' + r.id + '" aria-label="Supprimer">' + I.poubelle + '</button></div>'; });
+    h += '</div><button class="bouton discret" data-act="livraison-budget">' + I.euro + 'Noter le prix d\'une commande dans le budget</button></section>';
+    h += '<section class="section"><h2>Menu de la semaine</h2><form class="form" data-form="repas">' + JSEM.map(function (j) { return '<div class="carte" style="padding:10px 12px"><label class="champ" style="text-transform:capitalize">' + j + '<input name="' + j + '" value="' + esc(D.repas[j] || "") + '" maxlength="120" placeholder="Repas du soir"></label><label class="bascule" style="padding:4px 0"><input type="checkbox" name="livre_' + j + '"' + (D.repasLivre[j] ? " checked" : "") + '>Livré</label></div>'; }).join("") + '<div class="boutons"><button class="bouton" type="submit">' + I.sauve + 'Enregistrer</button><button class="bouton discret" type="button" data-act="repas-hasard">' + I.ampoule + 'Remplir les cases vides</button></div></form></section>';
     h += '<section class="section"><h2>Idées de repas</h2><div class="liste">' + REPAS.map(function (r) { return '<div class="ligne"><div class="corps"><b>' + esc(r) + '</b></div></div>'; }).join("") + '</div></section>';
     return h;
   };
@@ -819,7 +837,7 @@
   // ---------- Mises à jour ----------
   var majAuto = true;
   function ouvrirMaj(r) {
-    var corps = r.nouvelle ? '<p>La version <b>' + esc(r.nom) + '</b> est prête.</p><h3 style="font-size:16px">Ce qui change</h3><ul style="margin:0;padding-left:20px;line-height:1.5">' + (r.changes || []).map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + '</ul><div class="barre-progres" id="maj-barre" hidden><div></div></div><p class="doux" id="maj-message"></p>' : '<p>Tu as déjà la dernière version (' + esc(r.nom) + ').</p>';
+    var corps = r.nouvelle ? '<p>La version <b>' + esc(r.nom) + '</b> est prête.</p><p class="doux">' + (r.type === "appli" ? "Cette mise à jour change le fonctionnement interne : Android te demandera de valider l'installation." : "Elle s'installe directement dans l'appli, en quelques secondes, sans rien réinstaller. Tes données sont gardées.") + '</p><h3 style="font-size:16px">Ce qui change</h3><ul style="margin:0;padding-left:20px;line-height:1.5">' + (r.changes || []).map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + '</ul><div class="barre-progres" id="maj-barre" hidden><div></div></div><p class="doux" id="maj-message"></p>' : '<p>Tu as déjà la dernière version (' + esc(r.nom) + ').</p>';
     var pied = r.nouvelle ? '<button class="bouton discret" data-act="fermer">Plus tard</button><button class="bouton" data-act="maj-installer">' + I.maj + 'Mettre à jour maintenant</button>' : '<button class="bouton" data-act="fermer">D\'accord</button>';
     ouvrirFenetre(r.nouvelle ? "Mise à jour disponible" : "Mises à jour", corps, pied);
   }
@@ -867,7 +885,7 @@
         setTimeout(function () { var x = $("#np-nom"); if (x) x.focus(); }, 50); break;
       case "personne-ok": { var nm = $("#np-nom").value.trim(); if (!nm) { toast("Indique un nom ou un repère."); break; } var np = { id: id(), nom: nm, role: $("#np-role").value.trim(), etat: "bien", prochain: "", notes: [], promesses: [] }; D.equipe.push(np); sauver(); fermerFenetre(); aller("personne", { id: np.id }); break; }
       case "promesse": { var px = trouver(D.equipe, d.id); px.promesses[+d.i].fait = b.checked; sauver(); setTimeout(rafraichir, 150); break; }
-      case "cr-action": { var c = trouver(D.cr, d.id); if (c) { c.actions[+d.i].fait = b.checked; sauver(); setTimeout(rafraichir, 150); } else { brouillonCR().actions[+d.i].fait = b.checked; } break; }
+      case "cr-action": { var c = trouver(D.cr, d.id); if (c) { enregistrerCR(b.closest("form"), true); c.actions[+d.i].fait = b.checked; sauver(); setTimeout(rafraichir, 150); } else { brouillonCR().actions[+d.i].fait = b.checked; } break; }
       case "cr-ajout-action": {
         var f = b.closest("form"), at = f.a_t.value.trim(); if (!at) { toast("Écris d'abord l'action."); break; }
         var cr = enregistrerCR(f, true); cr.actions.push({ t: at, qui: f.a_qui.value.trim(), quand: f.a_quand.value, fait: false }); sauver(); courant.p.id = cr.id; rafraichir(); break;
@@ -884,9 +902,20 @@
       case "course": { var co = trouver(D.courses, d.id); co.fait = b.checked; sauver(); setTimeout(rafraichir, 150); break; }
       case "courses-vider": D.courses = D.courses.filter(function (x) { return !x.fait; }); sauver(); rafraichir(); break;
       case "partager-courses": { var tc = D.courses.filter(function (x) { return !x.fait; }).map(function (x) { return "- " + x.t; }).join("\n"); if (N) N.partagerTexte("Liste de courses", tc); else copier(tc); break; }
+      case "service": ouvrirService(d.id); break;
+      case "resto-commander": { var rs = trouver(D.restos, d.id); if (rs) { ouvrirService(rs.service); toast(rs.plat ? "Ton plat habituel : " + rs.plat : "Bonne commande !"); } break; }
+      case "resto-ajout":
+        ouvrirFenetre("Nouveau restaurant", '<label class="champ">Restaurant<input id="rs-nom" maxlength="60"></label><label class="champ">Service<select id="rs-service">' + SERVICES.map(function (sv) { return '<option value="' + sv.id + '">' + sv.nom + '</option>'; }).join("") + '</select></label><label class="champ">Plat habituel<input id="rs-plat" maxlength="80"></label><label class="champ">Prix habituel (€)<input id="rs-prix" inputmode="decimal" maxlength="10"></label>', '<button class="bouton discret" data-act="fermer">Annuler</button><button class="bouton" data-act="resto-ok">Ajouter</button>');
+        break;
+      case "resto-ok": { var rn = $("#rs-nom").value.trim(); if (!rn) { toast("Indique le nom du restaurant."); break; } D.restos.push({ id: id(), nom: rn, service: $("#rs-service").value, plat: $("#rs-plat").value.trim(), prix: num($("#rs-prix").value) || "" }); sauver(); fermerFenetre(); rafraichir(); break; }
+      case "livraison-budget":
+        ouvrirFenetre("Prix de la commande", '<label class="champ">Restaurant ou service<input id="lb-nom" maxlength="60" list="lb-liste"></label><datalist id="lb-liste">' + D.restos.map(function (r) { return '<option value="' + esc(r.nom) + '">'; }).join("") + '</datalist><label class="champ">Montant (€)<input id="lb-montant" inputmode="decimal" maxlength="10"></label>', '<button class="bouton discret" data-act="fermer">Annuler</button><button class="bouton" data-act="livraison-budget-ok">Ajouter au budget</button>');
+        break;
+      case "livraison-budget-ok": { var lm = num($("#lb-montant").value); if (!lm) { toast("Montant invalide."); break; } D.budget.push({ id: id(), mois: aujourdhui().slice(0, 7), libelle: "Livraison : " + ($("#lb-nom").value.trim() || "repas"), montant: lm, type: "dep" }); sauver(); fermerFenetre(); toast("Ajouté au budget du mois."); break; }
+      case "drive": ouvrirLien(d.url); break;
       case "repas-hasard": $$('[data-form="repas"] input').forEach(function (inp) { if (!inp.value) inp.value = REPAS[Math.floor(Math.random() * REPAS.length)] || ""; }); break;
       case "budget-mois": { var bm = dateDe((courant.p.mois || aujourdhui().slice(0, 7)) + "-01"); bm.setMonth(bm.getMonth() + (+d.v)); courant.p.mois = iso(bm).slice(0, 7); rafraichir(); break; }
-      case "budget-copier": { var mo = dateDe(d.mois + "-01"); mo.setMonth(mo.getMonth() + 1); var ms = iso(mo).slice(0, 7); D.budget.filter(function (x) { return x.mois === d.mois; }).forEach(function (x) { D.budget.push({ id: id(), mois: ms, libelle: x.libelle, montant: x.montant, type: x.type }); }); sauver(); courant.p.mois = ms; rafraichir(); toast("Lignes reprises en " + MOIS[mo.getMonth()] + "."); break; }
+      case "budget-copier": { var mo = dateDe(d.mois + "-01"); mo.setMonth(mo.getMonth() + 1); var ms = iso(mo).slice(0, 7); D.budget.filter(function (x) { return x.mois === d.mois; }).forEach(function (x) { if (D.budget.some(function (y) { return y.mois === ms && y.libelle === x.libelle && y.montant === x.montant; })) return; D.budget.push({ id: id(), mois: ms, libelle: x.libelle, montant: x.montant, type: x.type }); }); sauver(); courant.p.mois = ms; rafraichir(); toast("Lignes reprises en " + MOIS[mo.getMonth()] + "."); break; }
       case "activite-tache": D.taches.push({ id: id(), titre: d.titre, cat: "Famille", date: "", prio: false, fait: false }); sauver(); toast("Ajoutée à tes tâches."); break;
       case "cal-mois": { var cm = dateDe((courant.p.mois || (courant.p.jour || aujourdhui()).slice(0, 7)) + "-01"); cm.setMonth(cm.getMonth() + (+d.v)); courant.p.mois = iso(cm).slice(0, 7); rafraichir(); break; }
       case "cal-jour": courant.p.jour = d.v; courant.p.mois = d.v.slice(0, 7); rafraichir(); break;
@@ -950,10 +979,10 @@
         if (!x) { x = { id: id() }; D.projets.push(x); }
         ["titre", "cat", "duree", "cout", "ageLimite", "lien", "notes", "statut"].forEach(function (k) { x[k] = f[k].value.trim(); });
         x.essentiel = f.essentiel.checked; if (x.statut === "fait" && !x.fini) x.fini = aujourdhui();
-        sauver(); toast(nouveau ? "Projet ajouté." : "Projet enregistré."); retour(); break;
+        sauver(); toast(nouveau ? "Projet ajouté." : "Projet enregistré."); retour(); if (courant.page === "projets") { courant.p.filtre = x.statut === "fait" ? "faits" : x.essentiel ? "essentiel" : "afaire"; rafraichir(); } break;
       }
       case "course": D.courses.push({ id: id(), t: f.t.value.trim(), fait: false }); sauver(); rafraichir(); setTimeout(function () { var i = $('[data-form="course"] input'); if (i) i.focus(); }, 50); break;
-      case "repas": JSEM.forEach(function (j) { D.repas[j] = f[j].value.trim(); }); sauver(); toast("Menu enregistré."); break;
+      case "repas": JSEM.forEach(function (j) { D.repas[j] = f[j].value.trim(); D.repasLivre[j] = f["livre_" + j].checked; }); sauver(); toast("Menu enregistré."); break;
       case "budget": { var mt = num(f.montant.value); if (!mt) { toast("Montant invalide."); break; } D.budget.push({ id: id(), mois: d.mois, libelle: f.libelle.value.trim(), montant: mt, type: f.type.value }); sauver(); rafraichir(); break; }
       case "papier": D.papiers.push({ id: id(), titre: f.titre.value.trim(), echeance: f.echeance.value }); sauver(); toast("Échéance ajoutée, avec rappels."); rafraichir(); break;
       case "date": D.dates.push({ id: id(), titre: f.titre.value.trim(), date: f.date.value }); sauver(); toast("Date ajoutée."); rafraichir(); break;
@@ -1018,7 +1047,11 @@
   }
   // Détection : le moteur de page gère-t-il les espacements entre éléments (« gap ») ?
   (function () { var d = document.createElement("div"); d.style.display = "flex"; d.style.flexDirection = "column"; d.style.rowGap = "1px"; d.appendChild(document.createElement("div")); d.appendChild(document.createElement("div")); document.body.appendChild(d); if (d.scrollHeight !== 1) document.documentElement.classList.add("sans-gap"); d.remove(); })();
-  function appliquerTheme() { document.documentElement.setAttribute("data-theme", D.reglages.theme || "laiton"); }
+  function appliquerTheme() {
+    var t = D.reglages.theme || "laiton"; document.documentElement.setAttribute("data-theme", t);
+    var fond = { laiton: "#15181C", acier: "#121821", clair: "#F3F1EC" }[t] || "#15181C";
+    if (N && N.couleurs) try { N.couleurs(fond, t === "clair"); } catch (e) { }
+  }
 
   // ---------- Fonctions appelées par le téléphone ----------
   var App = window.App = {
@@ -1079,6 +1112,7 @@
   courant = { page: "accueil", p: {} };
   rendre();
   envoyerRappels();
+  if (N && N.majFaite) { try { var vm = N.majFaite(); if (vm) setTimeout(function () { toast("Mise à jour installée : version " + vm + "."); }, 400); } catch (e) { } }
   if (N && N.chercherMaj) setTimeout(function () { try { N.chercherMaj(); } catch (e) { } }, 2500);
   if (!N && window.speechSynthesis) App.voixPrete();
 })();
