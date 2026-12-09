@@ -1,188 +1,194 @@
 {
- "code": 11,
- "natifMin": 11,
- "natifHash": "9594f03e089393ac803f90bb0457e3985624cdd4e24293c3853281801ea1a52f",
+ "code": 12,
+ "natifMin": 12,
+ "natifHash": "502beaa5b8764911bd216f101517ea3fb715ab88b0100d23720495cc390fef86",
  "changes": [
-  "Icônes bijoux dans toute l'appli et nouvelle icône sur l'écran d'accueil du téléphone",
-  "Mises à jour vérifiées à chaque ouverture et à chaque retour dans l'appli : la fenêtre s'ouvre toute seule",
-  "Copie automatique de tes données chaque jour, reprise toute seule si elles disparaissent",
-  "L'appli prévient avant de quitter une page où tu as écrit sans enregistrer",
-  "Tâches, papiers et dates modifiables en les touchant ; promesses et notes supprimables",
-  "Réglages : état des autorisations (rappels, agenda) et date de la dernière copie en fichier",
-  "Menus sans doublons : chaque fonction à un seul endroit",
-  "Accueil : rendez-vous ouvrables d'une touche, bouton pour en ajouter",
-  "Traducteur : indique exactement ce qu'il lit et prévient si un PDF dépasse 80 pages"
+  "Nouvelle section Domotique (onglet à part) : recherche automatique des appareils sur le Wi-Fi",
+  "Smart Life (Tuya) et Home Assistant reliés en une fois : tous leurs appareils importés et pilotables",
+  "Philips Hue, Shelly, WiZ, Yeelight, Tasmota, ESPHome, télé Samsung (télécommande complète), caméras, commandes web",
+  "Pièces, scènes (plusieurs appareils d'un coup) et programmations à heure fixe, même appli fermée",
+  "Google Home, Alexa, SmartThings, Xiaomi, Hue, Tapo, eWeLink, Netatmo, Kasa, Ring : ouverture en une touche et assistant vocal du téléphone"
  ],
  "fichiers": [
   {
    "nom": "app.js",
-   "sha256": "b76c3bd2485fd4866c230b8f0a533279cd9bce06ad0b08509a03b7689e6ef1d7",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/app.js"
+   "sha256": "de0bdf6986dc1556bf488d1fab63e3f1eadf67d420d72a671466ac3cbe7754f3",
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/app.js"
   },
   {
    "nom": "autotest.js",
-   "sha256": "f3e28d6aa61efd7db225ccd972fe3fc14d22001c28b54204f86499c27caadecb",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/autotest.js"
+   "sha256": "a9045b817730243f320b2ab574efd05766d514b245980b0a42300b2baa0cd794",
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/autotest.js"
   },
   {
    "nom": "bijoux/coche1.webp",
    "sha256": "d6d1e438fd1da2e4a99463d6af3345b829f16d8cd6d20c0f470d1454fdf6c3e9",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/coche1.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/coche1.webp"
   },
   {
    "nom": "bijoux/etoile.webp",
    "sha256": "f5d488ea34612369b90bc4cf43b4ec70e5d00d7fcad5d5c55f794209ecb7e918",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/etoile.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/etoile.webp"
   },
   {
    "nom": "bijoux/ic-agenda.webp",
    "sha256": "248ec96e5e274c09df2771b70cceb248d0ee641607abcc164b9d8eaa143a6570",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic-agenda.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic-agenda.webp"
   },
   {
    "nom": "bijoux/ic-cadenas.webp",
    "sha256": "b6a3e864bf8235f1aa5ccf14f1e08a6a68d72be9805273576a4710cee90fc56e",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic-cadenas.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic-cadenas.webp"
   },
   {
    "nom": "bijoux/ic-coeur.webp",
    "sha256": "9e41db2b5410d69c65fa5abc995ac970d1bfe10999df42db80d936a0f8436222",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic-coeur.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic-coeur.webp"
   },
   {
    "nom": "bijoux/ic-fermer.webp",
    "sha256": "81c2df34063efeb02f697dcbc3c0ba06e3f7918e4e9443a2046ad6b55feda61d",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic-fermer.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic-fermer.webp"
   },
   {
    "nom": "bijoux/ic-loupe.webp",
    "sha256": "07f079936acaf85418e2549cd21e8d61b6f5d808c2b8dbee2a3c050f970493b4",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic-loupe.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic-loupe.webp"
   },
   {
    "nom": "bijoux/ic-maison.webp",
    "sha256": "6b581c1df3dd681caf3deb1087514b6740f0c90b232b8dbd127e956a1d897ff6",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic-maison.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic-maison.webp"
   },
   {
    "nom": "bijoux/ic-micro.webp",
    "sha256": "dc5cb8a2de9cbb9716bf938aa02820e57ddd27e3b4a79e714533e1a4436d662f",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic-micro.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic-micro.webp"
   },
   {
    "nom": "bijoux/ic-minuteur.webp",
    "sha256": "6f6e188ad5a9738e30c5cd62dcd011a2fedafb597809b100e441b7b39d7fcea7",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic-minuteur.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic-minuteur.webp"
   },
   {
    "nom": "bijoux/ic-photo.webp",
    "sha256": "f2f5e84f3f760fa2075ac614f8cc84b4b27b8e516593979d82c85e882a41275d",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic-photo.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic-photo.webp"
   },
   {
    "nom": "bijoux/ic-pleine1.webp",
    "sha256": "dd0e849af6819b82108b54997338dfd797d6ef7656c36a1d643da426cae97d49",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic-pleine1.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic-pleine1.webp"
   },
   {
    "nom": "bijoux/ic-pleine3.webp",
    "sha256": "6627bf1327d3b9d7580a0e30da55b555991805cae2195c9e4bb7257f29e279b3",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic-pleine3.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic-pleine3.webp"
   },
   {
    "nom": "bijoux/ic-reglages.webp",
    "sha256": "37d8ada146f24b4b0c7da37aa4362a2f7c99de0d48faf963ef9f47ae7d64fc32",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic-reglages.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic-reglages.webp"
   },
   {
    "nom": "bijoux/ic-son.webp",
    "sha256": "34409e162fc4aa927a0c326b4769cda1144123d01e5502a4e098648fb985b8b5",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic-son.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic-son.webp"
   },
   {
    "nom": "bijoux/ic-toque.webp",
    "sha256": "6f84f4f1d9a7d59857c123c528701debe64b2cf3d6882d119e8c9e1cf37008cd",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic-toque.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic-toque.webp"
+  },
+  {
+   "nom": "bijoux/ic2-bougie.webp",
+   "sha256": "2f62bc2ca43ec3da4b487099f45963108ab4403605aabdfb50248a40a671c950",
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic2-bougie.webp"
   },
   {
    "nom": "bijoux/ic2-cadeau.webp",
    "sha256": "2bcc9881a616c4753d5d6c315fe5582cb57a9eee0a3a6a21033f87294516d109",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic2-cadeau.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic2-cadeau.webp"
   },
   {
    "nom": "bijoux/ic2-cle.webp",
    "sha256": "c8aeb7bd8e2fd30ae4c947c275cd915aa72dfab11c57cc639616c54967d33932",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic2-cle.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic2-cle.webp"
   },
   {
    "nom": "bijoux/ic2-couronne.webp",
    "sha256": "7ec0e650bf1fbb31042006271f8edc7951a162791c272bb888f1b544af5a79f8",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic2-couronne.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic2-couronne.webp"
   },
   {
    "nom": "bijoux/ic2-crayon.webp",
    "sha256": "34f4bbbe535ea69c4b725a75cf2b1948f6d2b5ba738311a59ef62477d246df8e",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic2-crayon.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic2-crayon.webp"
   },
   {
    "nom": "bijoux/ic2-de.webp",
    "sha256": "7785d4b512dc687761548c1c9b1aa29de8329c750500db163847e37f7271181c",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic2-de.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic2-de.webp"
   },
   {
    "nom": "bijoux/ic2-diamant.webp",
    "sha256": "4009c9d275f48556c13066316fc0bd7a5af3ccefd0de7e4676f243b3a3c63f95",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic2-diamant.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic2-diamant.webp"
   },
   {
    "nom": "bijoux/ic2-etoile.webp",
    "sha256": "e90f6e96eed6c3dd06e80dafac3c74b73f4b0b9573d62fe49565a0fe7c44b0e8",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic2-etoile.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic2-etoile.webp"
   },
   {
    "nom": "bijoux/ic2-panier.webp",
    "sha256": "05921ee3ffd057a28b3972a5fb56fd48fd05c130a50ef66072e82fb4f71ae244",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic2-panier.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic2-panier.webp"
   },
   {
    "nom": "bijoux/ic2-papier.webp",
    "sha256": "24322c62822d348afa22f700457cffa1fd4520848789da15a323360df3161747",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic2-papier.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic2-papier.webp"
   },
   {
    "nom": "bijoux/ic2-papillon.webp",
    "sha256": "4c0a47f6d9d19bf893ebe05a054bb53b284c00b7860796067e7a97c65beb9307",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic2-papillon.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic2-papillon.webp"
   },
   {
    "nom": "bijoux/ic2-puzzle.webp",
    "sha256": "967bdf5e9b6a01735be75d8e6ce7459d89c07a29e73f46973147091b4d9d1c01",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic2-puzzle.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic2-puzzle.webp"
   },
   {
    "nom": "bijoux/ic2-trophee.webp",
    "sha256": "9aff703ff21991b310426de3e99f5333a4987c06b50b6bff43712c67b9286916",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/bijoux/ic2-trophee.webp"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/bijoux/ic2-trophee.webp"
   },
   {
    "nom": "contenu-outils.js",
    "sha256": "ec53856e907a56b28f1e71229a0cfe645a97a32b220ee496141c6b767d729e05",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/contenu-outils.js"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/contenu-outils.js"
   },
   {
    "nom": "contenu-psy.js",
    "sha256": "5224c709ff795c925c66bf162cc0e44912728a190a0cf1632027b8c36fe17093",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/contenu-psy.js"
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/contenu-psy.js"
+  },
+  {
+   "nom": "domotique.js",
+   "sha256": "f0eae7ff934e9a95084b74483387be7265782d66a7174db5dbb6d9cb99dc146a",
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/domotique.js"
   },
   {
    "nom": "index.html",
-   "sha256": "8c14dd794afc7f234ec991f05731ee01cf4815b566e0cb0d26de616f1779708f",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/index.html"
+   "sha256": "a89220bf3985ebce899fa5d0a3d4113808af4dabe9a6e9bdbf58b3e09ff99a71",
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/index.html"
   },
   {
    "nom": "style.css",
-   "sha256": "2eaad9cb0bc5c29b3b24a48377a8fd40496e5feee5e9c4f819b59f6921bd1728",
-   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/a0d66613f10d1b00d7e5dcf9ea6c08d4d8a69f52/super-papa/app/src/main/assets/web/style.css"
+   "sha256": "eab841824cce0f040e61717977817d222c53aa12d1f4cbcb5619f273a51ba875",
+   "url": "https://raw.githubusercontent.com/hadesdray-crypto/test-fabrication/4969ebacceb1017a6892d06d4cf29f6ff966406d/super-papa/app/src/main/assets/web/style.css"
   }
  ]
 }

@@ -1,17 +1,13 @@
 {
- "code": 11,
- "nom": "1.0.11",
- "sha256": "c8ddde61fc6760d187f1a1b9c1a0d07d733c2ebe9febe6131c79c38ac5b6810e",
+ "code": 12,
+ "nom": "1.0.12",
+ "sha256": "b69c8c6113937b76179a436e9c8dce2eca12e58a79626a187dec44d5b12dfef7",
  "changes": [
-  "Icônes bijoux dans toute l'appli et nouvelle icône sur l'écran d'accueil du téléphone",
-  "Mises à jour vérifiées à chaque ouverture et à chaque retour dans l'appli : la fenêtre s'ouvre toute seule",
-  "Copie automatique de tes données chaque jour, reprise toute seule si elles disparaissent",
-  "L'appli prévient avant de quitter une page où tu as écrit sans enregistrer",
-  "Tâches, papiers et dates modifiables en les touchant ; promesses et notes supprimables",
-  "Réglages : état des autorisations (rappels, agenda) et date de la dernière copie en fichier",
-  "Menus sans doublons : chaque fonction à un seul endroit",
-  "Accueil : rendez-vous ouvrables d'une touche, bouton pour en ajouter",
-  "Traducteur : indique exactement ce qu'il lit et prévient si un PDF dépasse 80 pages"
+  "Nouvelle section Domotique (onglet à part) : recherche automatique des appareils sur le Wi-Fi",
+  "Smart Life (Tuya) et Home Assistant reliés en une fois : tous leurs appareils importés et pilotables",
+  "Philips Hue, Shelly, WiZ, Yeelight, Tasmota, ESPHome, télé Samsung (télécommande complète), caméras, commandes web",
+  "Pièces, scènes (plusieurs appareils d'un coup) et programmations à heure fixe, même appli fermée",
+  "Google Home, Alexa, SmartThings, Xiaomi, Hue, Tapo, eWeLink, Netatmo, Kasa, Ring : ouverture en une touche et assistant vocal du téléphone"
  ],
- "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/super-papa-1.0.11/Super-Papa.apk"
+ "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/super-papa-1.0.12/Super-Papa.apk"
 }
