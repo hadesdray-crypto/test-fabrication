@@ -81,7 +81,7 @@ class MainActivity : Activity() {
                 if (u.host == "appassets.androidplatform.net") return false
                 ouvrirExterne(u.toString()); return true
             }
-            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean { recreate(); return true }
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean { Log.i(ETIQUETTE, "page: AUTOTEST INFO moteur de page relancé (plantage=${detail.didCrash()})"); recreate(); return true }
             override fun onPageFinished(view: WebView, url: String) {
                 pageChargee = true
                 for (s in enAttente) vue.evaluateJavascript(s, null)

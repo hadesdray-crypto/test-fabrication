@@ -649,12 +649,77 @@
     }
     return r;
   }
+  // Méthodes en cascade : décompression du navigateur, sinon décompression intégrée à l'appli.
   function decompresser(f) {
     if (f.meth === 0) return Promise.resolve(new TextDecoder().decode(f.donnees));
-    if (typeof DecompressionStream === "undefined") return Promise.reject(new Error("téléphone trop ancien pour ce format : enregistre le fichier en PDF ou en texte"));
-    var s = new Blob([f.donnees]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-    return new Response(s).text();
+    var secours = function () { return new TextDecoder().decode(inflerBrut(f.donnees)); };
+    try {
+      if (typeof DecompressionStream === "undefined") return Promise.resolve().then(secours);
+      var s = new Blob([f.donnees]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      return new Response(s).text().catch(secours);
+    } catch (e) { return Promise.resolve().then(secours); }
   }
+  // Décompression des archives sans aide du navigateur (secours pour les téléphones anciens) — format « deflate » brut.
+  function inflerBrut(src) {
+    var out = [], pos = 0, bit = 0, bits = 0;
+    function lireBit() { if (bits === 0) { bit = src[pos++]; bits = 8; } var b = bit & 1; bit >>= 1; bits--; return b; }
+    function lire(n) { var v = 0; for (var i = 0; i < n; i++) v |= lireBit() << i; return v; }
+    function arbre(longueurs) {
+      var compte = new Uint16Array(16), symb = new Uint16Array(longueurs.length), offs = new Uint16Array(16), i;
+      for (i = 0; i < longueurs.length; i++) compte[longueurs[i]]++;
+      compte[0] = 0;
+      for (i = 1; i < 16; i++) offs[i] = offs[i - 1] + compte[i - 1];
+      for (i = 0; i < longueurs.length; i++) if (longueurs[i]) symb[offs[longueurs[i]]++] = i;
+      return { compte: compte, symb: symb };
+    }
+    function decoder(t) {
+      var code = 0, premier = 0, index = 0;
+      for (var l = 1; l < 16; l++) { code |= lireBit(); var c = t.compte[l]; if (code - c < premier) return t.symb[index + (code - premier)]; index += c; premier += c; premier <<= 1; code <<= 1; }
+      throw new Error("archive abîmée");
+    }
+    var BASE_L = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+    var EXTRA_L = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+    var BASE_D = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+    var EXTRA_D = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+    var ORDRE = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+    var fixeL, fixeD;
+    function fixes() {
+      var l = new Uint8Array(288), i;
+      for (i = 0; i < 144; i++) l[i] = 8; for (; i < 256; i++) l[i] = 9; for (; i < 280; i++) l[i] = 7; for (; i < 288; i++) l[i] = 8;
+      fixeL = arbre(l); var d = new Uint8Array(30); for (i = 0; i < 30; i++) d[i] = 5; fixeD = arbre(d);
+    }
+    function bloc(tl, td) {
+      for (;;) {
+        var s = decoder(tl);
+        if (s === 256) return;
+        if (s < 256) { out.push(s); continue; }
+        s -= 257; var len = BASE_L[s] + lire(EXTRA_L[s]);
+        var ds = decoder(td); var dist = BASE_D[ds] + lire(EXTRA_D[ds]);
+        var debut = out.length - dist; for (var k = 0; k < len; k++) out.push(out[debut + k]);
+      }
+    }
+    var fin = 0;
+    while (!fin) {
+      fin = lireBit(); var type = lire(2);
+      if (type === 0) {
+        bits = 0; var len = src[pos] | (src[pos + 1] << 8); pos += 4;
+        for (var k = 0; k < len; k++) out.push(src[pos++]);
+      } else if (type === 1) { if (!fixeL) fixes(); bloc(fixeL, fixeD); }
+        else if (type === 2) {
+        var hl = lire(5) + 257, hd = lire(5) + 1, hc = lire(4) + 4, lc = new Uint8Array(19), i;
+        for (i = 0; i < hc; i++) lc[ORDRE[i]] = lire(3);
+        var tc = arbre(lc), longs = new Uint8Array(hl + hd);
+        for (i = 0; i < hl + hd;) {
+          var sy = decoder(tc);
+          if (sy < 16) longs[i++] = sy;
+          else { var rep = 0, val = 0; if (sy === 16) { val = longs[i - 1]; rep = 3 + lire(2); } else if (sy === 17) rep = 3 + lire(3); else rep = 11 + lire(7); while (rep--) longs[i++] = val; }
+        }
+        bloc(arbre(longs.subarray(0, hl)), arbre(longs.subarray(hl)));
+      } else throw new Error("archive abîmée");
+    }
+    return new Uint8Array(out);
+  }
+
   function lancerTraduction() {
     var t = ($("#tr-texte") || {}).value || TR.texte;
     TR.texte = t; TR.source = $("#tr-source").value; TR.cible = $("#tr-cible").value;
@@ -1005,7 +1070,7 @@
     enregistre: function (ok) { toast(ok ? "Fichier enregistré." : "Enregistrement annulé."); }
   };
   // Accès pour le test automatique
-  App._interne = { D: function () { return D; }, aller: aller, PAGES: PAGES, NOMS: NOMS_PAGES, texteDepuisZip: texteDepuisZip, lancerTraduction: lancerTraduction, TR: TR, sauver: sauver, charger: charger, prochaineDate: prochaineDate, calculVoiture: calculVoiture, courant: function () { return courant; }, pile: function () { return pile; } };
+  App._interne = { D: function () { return D; }, aller: aller, PAGES: PAGES, NOMS: NOMS_PAGES, texteDepuisZip: texteDepuisZip, lancerTraduction: lancerTraduction, inflerBrut: inflerBrut, TR: TR, sauver: sauver, charger: charger, prochaineDate: prochaineDate, calculVoiture: calculVoiture, courant: function () { return courant; }, pile: function () { return pile; } };
 
   // ---------- Démarrage ----------
   appliquerTheme();

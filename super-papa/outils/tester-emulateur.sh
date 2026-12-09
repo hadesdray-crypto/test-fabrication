@@ -22,6 +22,7 @@ done
 sleep 2; adb exec-out screencap -p > "$SORTIE/fin.png"
 adb logcat -d > "$SORTIE/logcat-complet.txt"
 cat "$SORTIE/journal.txt"
+echo "--- journal des plantages ---"; adb logcat -d -b crash | tail -80
 grep -E 'FATAL EXCEPTION' -A12 "$SORTIE/logcat-complet.txt" | head -40
 if grep -q 'FATAL EXCEPTION' "$SORTIE/logcat-complet.txt"; then echo "ECHEC plantage"; exit 1; fi
 if [ "$FIN" != "AUTOTEST FIN OK" ]; then echo "ECHEC : ${FIN:-pas de fin}"; exit 1; fi
