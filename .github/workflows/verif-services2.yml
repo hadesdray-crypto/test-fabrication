@@ -1,10 +1,10 @@
 name: Vérif services 2
 on:
   push:
-    branches: [verif-services-2]
+    branches: [verif-services-3]
 jobs:
   s:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 outils/verif/services2.py
+      - run: python3 outils/verif/services3.py
