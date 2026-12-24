@@ -2,8 +2,13 @@ name: Vérif applis de Noël
 on:
   push:
     branches: [verif-applis-noel]
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
+  services:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 outils/verif/services.py
   essai:
     name: ${{ matrix.nom }}
     runs-on: ubuntu-latest
@@ -40,6 +45,8 @@ jobs:
           cores: 3
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash outils/verif/essai.sh
-      - uses: actions/upload-artifact@v4
+      - name: Captures dans une branche
         if: always()
-        with: { name: "verif-${{ matrix.nom }}", path: cap }
+        run: |
+          cd cap && git init -q && git checkout -q -b "verif-cap-${{ matrix.nom }}" && git add -A && git -c user.name=Fabrication -c user.email=noreply@github.com commit -qm Captures
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "verif-cap-${{ matrix.nom }}"
