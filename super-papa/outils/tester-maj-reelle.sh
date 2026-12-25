@@ -3,7 +3,7 @@
 # elle doit proposer toute seule la nouvelle, on valide, et la nouvelle version doit être installée.
 set -u
 ANCIEN="$1"; CODE="$2"; SORTIE="captures/mise-a-jour-reelle"; mkdir -p "$SORTIE"
-adb wait-for-device; adb shell input keyevent KEYCODE_WAKEUP || true; adb shell wm dismiss-keyguard || true
+adb wait-for-device; adb shell settings put global hide_error_dialogs 1 || true; adb shell input keyevent KEYCODE_WAKEUP || true; adb shell wm dismiss-keyguard || true
 adb install -r -g "$ANCIEN" || { echo "ECHEC installation ancienne version"; exit 1; }
 adb shell appops set fr.superpapa REQUEST_INSTALL_PACKAGES allow || true
 ecran() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull -q /sdcard/ui.xml "$SORTIE/ui.xml" >/dev/null 2>&1; }
@@ -41,5 +41,9 @@ sleep 3; adb exec-out screencap -p > "$SORTIE/3-apres.png"
 V=$(version); echo "Version après mise à jour : $V"
 [ "$V" = "$CODE" ] || { echo "ECHEC : la nouvelle version n'est pas installée"; exit 1; }
 adb shell am start -n fr.superpapa/.MainActivity >/dev/null; sleep 8; adb exec-out screencap -p > "$SORTIE/4-nouvelle-version.png"
+# les services Google du téléphone virtuel peuvent s'arrêter et entraîner l'appli : on la rouvre comme le ferait une personne
+for z in 1 2 3; do adb shell pidof fr.superpapa >/dev/null && break; adb shell am start -n fr.superpapa/.MainActivity >/dev/null; sleep 12; done
+adb logcat -d -b crash | tail -40
+if adb logcat -d -b crash | grep -q "Process: fr.superpapa"; then echo "ECHEC : plantage de la nouvelle version"; exit 1; fi
 adb shell pidof fr.superpapa >/dev/null || { echo "ECHEC : la nouvelle version ne démarre pas"; exit 1; }
 echo "REUSSITE mise à jour réelle vers la version $CODE"
