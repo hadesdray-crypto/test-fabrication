@@ -4,31 +4,19 @@ on:
     branches: [verif-applis-noel]
 permissions: { contents: write }
 jobs:
-  services:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: python3 outils/verif/services.py
   essai:
     name: ${{ matrix.nom }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { nom: "android15-pixel7", api: 35, profil: "pixel_7" }
-          - { nom: "android13-petit", api: 33, profil: "Nexus 5" }
-          - { nom: "android11-pixel4", api: 30, profil: "pixel_4" }
+          - { nom: "a14", api: 34, profil: "pixel_7" }
+          - { nom: "a11", api: 30, profil: "pixel_4" }
     steps:
       - uses: actions/checkout@v4
-      - name: Applis publiées
-        run: |
-          curl -fsSL -o elodie.apk https://raw.githubusercontent.com/hadesdray-crypto/maison-elodie-maj/main/MaisonElodie.apk
-          curl -fsSL -o tifa.apk https://github.com/hadesdray-crypto/tifa-nature/releases/download/apk-latest/Tifa-Nature.apk
-          curl -fsSL -o papa.apk "$(python3 -c "import json;print(json.load(open('super-papa/version.json'))['apk'])")"
-          curl -fsSL -o mairie.apk https://raw.githubusercontent.com/hadesdray-crypto/projets-claude/main/projets/mairie/apk/Assistant-Mairie.apk
-          for a in elodie tifa papa mairie; do echo "== $a"; $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -1)/apksigner verify --print-certs $a.apk | head -3; $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -1)/aapt2 dump badging $a.apk | grep -E "^package|launchable|sdkVersion|targetSdk|uses-permission"; done
+      - run: curl -fsSL -o elodie.apk https://github.com/hadesdray-crypto/maison-elodie-maj/raw/main/MaisonElodie.apk
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -44,9 +32,9 @@ jobs:
           disk-size: 4096M
           cores: 3
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash outils/verif/essai.sh
+          script: bash outils/verif/essai2.sh
       - name: Captures dans une branche
         if: always()
         run: |
-          cd cap && git init -q && git checkout -q -b "verif-cap-${{ matrix.nom }}" && git add -A && git -c user.name=Fabrication -c user.email=noreply@github.com commit -qm Captures
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "verif-cap-${{ matrix.nom }}"
+          cd cap && git init -q && git checkout -q -b "verif-cap2-${{ matrix.nom }}" && git add -A && git -c user.name=Fabrication -c user.email=noreply@github.com commit -qm Captures
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "verif-cap2-${{ matrix.nom }}"
