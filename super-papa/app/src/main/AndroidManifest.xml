@@ -13,7 +13,29 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Outils : scanner, codes-barres, mesures, sonomètre, lampe, boussole, position du bâtiment. Demandés seulement au moment de s'en servir. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+
+    <!-- Messages avec Assistant Mairie : réception appli fermée, affichage en grand -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <queries>
+        <intent><action android:name="android.media.action.VIDEO_CAPTURE" /></intent>
+        <package android:name="com.shazam.android" />
         <package android:name="com.netatmo.netatmo" />
         <package android:name="com.tplink.iot" />
         <package android:name="com.tuya.smartlife" />
@@ -63,6 +85,16 @@
             android:name=".CameraActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout" />
+
+        <!-- Messages avec Assistant Mairie -->
+        <service android:name=".LienService" android:exported="false" android:foregroundServiceType="remoteMessaging" />
+        <receiver android:name=".LienReveil" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <activity android:name=".LienChoixActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" />
+        <activity android:name=".LienMotActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" android:taskAffinity="" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

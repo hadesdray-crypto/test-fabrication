@@ -58,6 +58,9 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.4.1")
     implementation("androidx.media3:media3-exoplayer-rtsp:1.4.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
+    // Messages : vidéos allégées sur le téléphone avant l'envoi
+    implementation("androidx.media3:media3-transformer:1.4.1")
+    implementation("androidx.media3:media3-effect:1.4.1")
     // Traduction sur le téléphone, gratuite (modèles de langue téléchargés une fois)
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.google.mlkit:language-id:17.0.6")

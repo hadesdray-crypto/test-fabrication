@@ -1,0 +1,33 @@
+/* Styles haut de gamme (choix dans Réglages > Style). Les trois styles d'origine restent dans style.css. */
+@font-face { font-family: "Manrope"; src: url("polices/manrope-latin-400-normal.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: "Manrope"; src: url("polices/manrope-latin-700-normal.woff2") format("woff2"); font-weight: 700 800; font-display: swap; }
+@font-face { font-family: "Sora"; src: url("polices/sora-latin-600-normal.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: "Sora"; src: url("polices/sora-latin-700-normal.woff2") format("woff2"); font-weight: 700 800; font-display: swap; }
+:root[data-theme="signature"] { --fond: #0B1118; --fond2: #142130; --carte: #131D28; --carte2: #1A2735; --bord: #223141; --bord2: #34475A; --texte: #F2F0EA; --doux: #A9B6C3; --accent: #D9B97E; --accent2: #F0D9A8; --acier: #7FB0D8; --alerte: #EDB06F; --ok: #86C59A; --barre: #0D151E; --sur-accent: #14110A; }
+:root[data-theme="carbone"] { --fond: #0D0D0F; --fond2: #1D1E22; --carte: #17181B; --carte2: #202226; --bord: #2A2C31; --bord2: #43464D; --texte: #F4F4F2; --doux: #B0B2B8; --accent: #F06A4D; --accent2: #FF9B83; --acier: #9DB4C9; --alerte: #F2B36B; --ok: #83C79B; --barre: #111214; --sur-accent: #1A0803; }
+:root[data-theme="club"] { --fond: #0C1814; --fond2: #17302A; --carte: #12231E; --carte2: #1A3029; --bord: #22403A; --bord2: #365C52; --texte: #F3EFE4; --doux: #AFC0B7; --accent: #CFAE6B; --accent2: #E8D2A0; --acier: #8FBBB0; --alerte: #EAB077; --ok: #93CDA4; --barre: #0D1C17; --sur-accent: #15120A; }
+:root[data-theme="cuir"] { --fond: #18110D; --fond2: #35241A; --carte: #241912; --carte2: #302218; --bord: #3F2D21; --bord2: #5F4635; --texte: #F6ECDF; --doux: #CBB5A1; --accent: #DE9A5B; --accent2: #F3C595; --acier: #A5B9C4; --alerte: #F0B46C; --ok: #A3C78A; --barre: #1C140F; --sur-accent: #1D0F04; }
+:root[data-theme="pierre"] { --fond: #EEF0F2; --fond2: #FFFFFF; --carte: #FFFFFF; --carte2: #FFFFFF; --bord: #DCE0E5; --bord2: #BFC6CE; --texte: #111A24; --doux: #51606F; --accent: #16456E; --accent2: #0D3150; --acier: #16456E; --alerte: #9A4B12; --ok: #1F6E3C; --barre: #FFFFFF; --sur-accent: #FFFFFF; }
+:root[data-theme="pierre"] .ico { filter: brightness(.5) contrast(1.45); }
+.haut body, body.haut { background: var(--fond); }
+body.haut { font-family: "Manrope", Roboto, "Noto Sans", system-ui, sans-serif; background: linear-gradient(180deg, var(--fond2) 0, var(--fond) 340px) no-repeat var(--fond); }
+body.haut h1, body.haut h2, body.haut h3, body.haut .titre, body.haut .mois-nav b, body.haut .chiffre b { font-family: "Sora", "Manrope", Roboto, sans-serif; letter-spacing: -.02em; }
+body.haut h1 { font-size: 30px; line-height: 1.12; font-weight: 700; } body.haut h2 { font-size: 19px; font-weight: 600; text-transform: none; letter-spacing: -.01em; } body.haut h3 { font-weight: 600; }
+body.haut .surtitre { letter-spacing: .02em; text-transform: none; font-weight: 700; font-size: 14px; color: var(--accent); }
+body.haut .carte, body.haut .tuile, body.haut .liste, body.haut .tache, body.haut .chiffre { background: linear-gradient(180deg, var(--carte2), var(--carte)); border-color: var(--bord); border-radius: 18px; box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 8px 22px rgba(0,0,0,.18); }
+body.haut .carte.tirets { background: transparent; box-shadow: none; }
+body.haut .carte.accent { border-color: var(--accent); }
+body.haut .tuile { min-height: 124px; padding: 16px; } body.haut .tuile .ico { width: 38px; height: 38px; } body.haut .tuile b { font-family: "Sora", "Manrope", sans-serif; font-weight: 600; font-size: 15.5px; letter-spacing: -.01em; }
+body.haut .bouton { border-radius: 14px; font-family: "Manrope", Roboto, sans-serif; } body.haut .bouton:not(.second):not(.discret):not(.danger):not(.ajout) { background: linear-gradient(180deg, var(--accent2), var(--accent)); }
+:root[data-theme="pierre"] body.haut .bouton:not(.second):not(.discret):not(.danger):not(.ajout) { background: var(--accent); } :root[data-theme="pierre"] body.haut .carte, :root[data-theme="pierre"] body.haut .tuile, :root[data-theme="pierre"] body.haut .liste, :root[data-theme="pierre"] body.haut .tache { box-shadow: 0 1px 2px rgba(17,26,36,.05), 0 8px 20px rgba(17,26,36,.05); }
+body.haut #barre { border-top-color: var(--bord); } body.haut .onglet { font-family: "Manrope", Roboto, sans-serif; } body.haut .onglet.actif { color: var(--accent2); box-shadow: 0 2px 0 var(--accent) inset; }
+body.haut .bouton:active, body.haut .tuile:active, body.haut button.carte:active, body.haut .ligne:active { transform: scale(.985); } body.haut .bouton, body.haut .tuile, body.haut button.carte { transition: transform .12s ease-out; }
+.choix-style { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.choix-style button { min-height: 92px; border-radius: 14px; border: 1px solid var(--bord2); padding: 12px; text-align: left; font: inherit; font-weight: 700; font-size: 14px; display: flex; flex-direction: column; justify-content: space-between; }
+.choix-style button[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 2px; } .choix-style i { display: flex; gap: 6px; } .choix-style i span { width: 20px; height: 20px; border-radius: 10px; border: 1px solid rgba(128,128,128,.5); }
+#envers { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 45; touch-action: none; }
+#envers-texte { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 46; background: #0A0908; color: #E9E2D4; overflow-y: auto; padding: 34px 24px 40px; font-family: Georgia, "Noto Serif", serif; font-size: 18px; line-height: 1.62; animation: envers-vient .7s ease-out; }
+#envers-texte > div { max-width: 560px; margin: 0 auto; } #envers-texte h2 { font: 700 25px/1.25 Georgia, "Noto Serif", serif; margin: 0 0 18px; color: #F6EFDF; text-transform: none; letter-spacing: 0; } #envers-texte p { margin: 0 0 16px; } #envers-texte svg { display: block; width: 148px; height: 148px; margin: 26px auto 30px; }
+#envers-texte button { font: 600 17px/1.2 Georgia, serif; min-height: 50px; padding: 12px 22px; margin-top: 12px; border-radius: 12px; border: 1px solid #6E6452; background: transparent; color: #E9E2D4; }
+@keyframes envers-vient { from { opacity: 0; } } @media (prefers-reduced-motion: reduce) { #envers-texte { animation: none; } }
+.entete, .section-tete, .tuile, .chiffre, .grille3 { -webkit-user-select: none; user-select: none; }

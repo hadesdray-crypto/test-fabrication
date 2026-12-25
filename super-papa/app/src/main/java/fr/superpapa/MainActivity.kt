@@ -38,6 +38,12 @@ class MainActivity : Activity() {
     private var choixFichier: android.webkit.ValueCallback<Array<Uri>>? = null
     private var photoUri: Uri? = null
     private var aEnregistrer: String? = null
+    private var aEnregistrerOctets: ByteArray? = null
+    private var demandeWeb: android.webkit.PermissionRequest? = null
+    private var demandeLieu: Pair<String, android.webkit.GeolocationPermissions.Callback>? = null
+    private var choixEnAttente = false
+    private var lampeId: String? = null
+    private var lienPont: LienPont? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,28 +52,35 @@ class MainActivity : Activity() {
         vue = WebView(this)
         vue.settings.javaScriptEnabled = true
         vue.settings.domStorageEnabled = true
+        vue.settings.setGeolocationEnabled(true)
         vue.settings.mediaPlaybackRequiresUserGesture = false
         vue.setBackgroundColor(0xFF15181C.toInt())
         vue.addJavascriptInterface(Pont(), "Natif")
+        lienPont = LienPont(this)
+        vue.addJavascriptInterface(lienPont!!, "LienNatif")
+        vue.addJavascriptInterface(VeillePont(), "VeilleNatif")
+        Lien.page = { appelerJs(it) }
         vue.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(w: WebView, cb: android.webkit.ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
                 choixFichier?.onReceiveValue(null); choixFichier = cb
-                val galerie = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                val choix = Intent.createChooser(galerie, "Choisir un fichier ou prendre une photo")
-                photoUri = null
-                try {
-                    val dossier = File(cacheDir, "photos"); dossier.mkdirs()
-                    val f = File(dossier, "photo.jpg"); if (f.exists()) f.delete()
-                    photoUri = FileProvider.getUriForFile(this@MainActivity, "fr.superpapa.fichiers", f)
-                    val cam = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT, photoUri).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                    choix.putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cam))
-                } catch (e: Exception) { photoUri = null }
-                try { @Suppress("DEPRECATION") startActivityForResult(choix, CODE_FICHIER) }
-                catch (e: Exception) {
-                    try { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), CODE_FICHIER) }
-                    catch (e2: Exception) { choixFichier = null; cb.onReceiveValue(null); return false }
-                }
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED || choixEnAttente) return choisirFichier()
+                choixEnAttente = true
+                requestPermissions(arrayOf(Manifest.permission.CAMERA), 3)
                 return true
+            }
+            /** Caméra et micro : seulement pour les pages de l'appli, et seulement si la personne accepte. */
+            override fun onPermissionRequest(r: android.webkit.PermissionRequest) { runOnUiThread {
+                val ok = r.resources.filter { it == android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE || it == android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE }
+                if (r.origin.host != "appassets.androidplatform.net" || ok.isEmpty()) { r.deny(); return@runOnUiThread }
+                val manque = ok.map { if (it == android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE) Manifest.permission.CAMERA else Manifest.permission.RECORD_AUDIO }.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+                if (manque.isEmpty()) r.grant(ok.toTypedArray()) else { demandeWeb?.deny(); demandeWeb = r; requestPermissions(manque.toTypedArray(), 2) }
+            } }
+            override fun onPermissionRequestCanceled(r: android.webkit.PermissionRequest) { if (demandeWeb == r) demandeWeb = null }
+            override fun onGeolocationPermissionsShowPrompt(origine: String, cb: android.webkit.GeolocationPermissions.Callback) {
+                if (Uri.parse(origine).host != "appassets.androidplatform.net") { cb.invoke(origine, false, false); return }
+                if (lieuAccorde()) { cb.invoke(origine, true, false); return }
+                demandeLieu = Pair(origine, cb)
+                requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION), 4)
             }
             override fun onConsoleMessage(m: ConsoleMessage): Boolean {
                 val t = m.message() ?: ""
@@ -112,8 +125,34 @@ class MainActivity : Activity() {
         Voix.demarrer(this)
         demanderAccesUneFois()
         Rappel.programmer(this)
+        Lien.demarrer(this)
         traiterIntention(intent)
     }
+
+    private fun lieuAccorde() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    /** Galerie, fichiers, et l'appareil photo seulement s'il est autorisé (sinon Android refuse de l'ouvrir). */
+    private fun choisirFichier(): Boolean {
+        choixEnAttente = false
+        val galerie = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        val choix = Intent.createChooser(galerie, "Choisir un fichier ou prendre une photo")
+        photoUri = null
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) try {
+            val dossier = File(cacheDir, "photos"); dossier.mkdirs()
+            val f = File(dossier, "photo.jpg"); if (f.exists()) f.delete()
+            photoUri = FileProvider.getUriForFile(this, "fr.superpapa.fichiers", f)
+            val cam = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT, photoUri).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            choix.putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cam))
+        } catch (e: Exception) { photoUri = null }
+        try { @Suppress("DEPRECATION") startActivityForResult(choix, CODE_FICHIER) }
+        catch (e: Exception) {
+            try { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), CODE_FICHIER) }
+            catch (e2: Exception) { val cb = choixFichier; choixFichier = null; cb?.onReceiveValue(null) }
+        }
+        return true
+    }
+
+    private fun eteindreLampe() { lampeId?.let { try { (getSystemService(CAMERA_SERVICE) as android.hardware.camera2.CameraManager).setTorchMode(it, false) } catch (e: Exception) { }; lampeId = null } }
 
     /** Après une mise à jour : efface l'ancien fichier d'installation et les fichiers temporaires qui ne servent plus. */
     private fun nettoyerApresMaj() {
@@ -138,13 +177,42 @@ class MainActivity : Activity() {
     private var derniereVerif = 0L
     override fun onResume() {
         super.onResume()
+        appelerJs("window.LIEN && LIEN.revenu()")
+        appelerJs("window.App && App.reprendreFaits && App.reprendreFaits()")
         val t = System.currentTimeMillis()
         if (t - derniereVerif > 10 * 60_000L) { derniereVerif = t; principal.postDelayed({ appelerJs("App.majAuto && App.majAuto()") }, 2500) }
     }
 
-    override fun onDestroy() { fenetreQuitter?.dismiss(); Voix.arreterTout(); super.onDestroy() }
+    /** Mode outils : l'écran s'éteint ou on quitte l'appli, les cartouches se mettent en place pour le prochain réveil. */
+    override fun onPause() { if (pageChargee) vue.evaluateJavascript("window.MODE_OUTILS && MODE_OUTILS.veille()", null); eteindreLampe(); super.onPause() }
+
+    private var auDessus = false
+    private fun auDessusDuVerrou(oui: Boolean) {
+        if (oui == auDessus) return
+        auDessus = oui
+        if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(oui)
+        else @Suppress("DEPRECATION") if (oui) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+    }
+
+    /** Mode outils (mode-outils.js). */
+    inner class VeillePont {
+        private val garde get() = getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager
+        @JavascriptInterface fun verrouille(): Boolean = garde.isKeyguardLocked
+        @JavascriptInterface fun regler(libre: Boolean, allume: Boolean, lumiere: Float) { runOnUiThread {
+            auDessusDuVerrou(libre)
+            if (allume) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            val voulue = if (lumiere < 0f) -1f else lumiere.coerceIn(0.004f, 0.2f)
+            if (window.attributes.screenBrightness != voulue) window.attributes = window.attributes.apply { screenBrightness = voulue }
+        } }
+        @JavascriptInterface fun etat(): String = JSONObject().put("auDessus", auDessus).put("allume", window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0).put("lumiere", window.attributes.screenBrightness.toDouble()).toString()
+    }
+
+    override fun onDestroy() { fenetreQuitter?.dismiss(); Voix.arreterTout(); lienPont?.fermer(); Lien.page = null; super.onDestroy() }
 
     private fun traiterIntention(i: Intent?) {
+        if (i?.getBooleanExtra("lien", false) == true || i?.getStringExtra("page") != null) { auDessusDuVerrou(false); appelerJs("window.MODE_OUTILS && MODE_OUTILS.cacher()") }
+        if (i?.getBooleanExtra("lien", false) == true) { i.removeExtra("lien"); appelerJs("window.LIEN && LIEN.ouvrir()") }
+        i?.getStringExtra("page")?.let { p -> i?.removeExtra("page"); appelerJs("App.ouvrirPage && App.ouvrirPage(" + JSONObject.quote(p) + ")") }
         if (i?.getBooleanExtra("autotest", false) == true) {
             i.removeExtra("autotest")
             if (i.getBooleanExtra("traduction", false)) appelerJs("window.__exigerTraduction = true;")
@@ -176,6 +244,13 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 2) {
+            val d = demandeWeb; demandeWeb = null
+            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) d?.grant(d.resources) else d?.deny()
+            return
+        }
+        if (requestCode == 3) { if (choixFichier != null) choisirFichier() else choixEnAttente = false; return }
+        if (requestCode == 4) { demandeLieu?.let { it.second.invoke(it.first, lieuAccorde(), false) }; demandeLieu = null; return }
         appelerJs("App.accesChanges && App.accesChanges()")
     }
 
@@ -216,12 +291,10 @@ class MainActivity : Activity() {
                 choixFichier?.onReceiveValue(if (u != null) arrayOf(u) else null); choixFichier = null
             }
             CODE_ENREGISTRER -> {
-                val u = data?.data; val contenu = aEnregistrer; aEnregistrer = null
-                if (resultCode != RESULT_OK || u == null || contenu == null) { appelerJs("App.enregistre(false)"); return }
-                try {
-                    contentResolver.openOutputStream(u)?.use { it.write(contenu.toByteArray(Charsets.UTF_8)) }
-                    appelerJs("App.enregistre(true)")
-                } catch (e: Exception) { appelerJs("App.enregistre(false)") }
+                val u = data?.data; val octets = aEnregistrerOctets ?: aEnregistrer?.toByteArray(Charsets.UTF_8)
+                aEnregistrerOctets = null; aEnregistrer = null
+                if (resultCode != RESULT_OK || u == null || octets == null) { appelerJs("App.enregistre(false)"); return }
+                try { contentResolver.openOutputStream(u)?.use { it.write(octets) }; appelerJs("App.enregistre(true)") } catch (e: Exception) { appelerJs("App.enregistre(false)") }
             }
             CODE_DICTEE -> {
                 val liste = if (resultCode == RESULT_OK) data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) else null
@@ -341,6 +414,19 @@ class MainActivity : Activity() {
 
         // ---- Rappels ----
         @JavascriptInterface fun rappels(json: String) { Rappel.enregistrer(this@MainActivity, json) }
+        /** Tâches cochées avec le bouton « Fait » d'une notification, rendues une seule fois. */
+        @JavascriptInterface fun faitsNotification(): String = Rappel.prendreFaits(this@MainActivity)
+        @JavascriptInterface fun reportsValides(json: String) { Rappel.reportsValides(this@MainActivity, json) }
+        /** Ouvre un document joint à une réservation avec l'appli du téléphone qui sait le lire. */
+        @JavascriptInterface fun ouvrirDocument(nom: String, type: String, base64: String): Boolean = try {
+            val d = File(cacheDir, "partage/doc"); d.mkdirs()
+            d.listFiles()?.forEach { it.delete() }
+            val f = File(d, nom.replace(Regex("[^A-Za-z0-9_.-]"), "_").takeLast(80).trimStart('.').ifEmpty { "document" })
+            f.writeBytes(Base64.decode(base64, Base64.DEFAULT))
+            val u = FileProvider.getUriForFile(this@MainActivity, "fr.superpapa.fichiers", f)
+            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (e: Exception) { false }
 
         // ---- Liens, partage, sauvegarde ----
         @JavascriptInterface fun ouvrir(url: String): Boolean = ouvrirExterne(url)
@@ -349,7 +435,7 @@ class MainActivity : Activity() {
             principal.post { try { startActivity(Intent.createChooser(i, titre)) } catch (e: Exception) { } }
         }
         @JavascriptInterface fun enregistrerFichier(nom: String, contenu: String, type: String) {
-            aEnregistrer = contenu
+            aEnregistrerOctets = null; aEnregistrer = contenu
             principal.post {
                 try {
                     @Suppress("DEPRECATION")
@@ -369,6 +455,19 @@ class MainActivity : Activity() {
         }
 
         // ---- Mises à jour ----
+        @JavascriptInterface fun enregistrerBinaire(nom: String, base64: String, type: String) {
+            val octets = try { Base64.decode(base64, Base64.DEFAULT) } catch (e: Exception) { appelerJs("App.enregistre(false)"); return }
+            principal.post {
+                aEnregistrer = null; aEnregistrerOctets = octets
+                try { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE, nom), CODE_ENREGISTRER) }
+                catch (e: Exception) { aEnregistrerOctets = null; appelerJs("App.enregistre(false)") }
+            }
+        }
+        @JavascriptInterface fun lampe(allume: Boolean): Boolean = try {
+            val cm = getSystemService(CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+            val c = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+            if (c == null) false else { cm.setTorchMode(c, allume); lampeId = if (allume) c else null; true }
+        } catch (e: Exception) { false }
         @JavascriptInterface fun chercherMaj(): Boolean { Maj.chercher(this@MainActivity); return true }
         @JavascriptInterface fun installerMaj() { Maj.installer(this@MainActivity) }
 
@@ -388,6 +487,26 @@ class MainActivity : Activity() {
 
         // ---- Domotique ----
         /** Exécute une requête domotique (http, udp, tcp, ws, wol, tuya) en arrière-plan ; réponse par App.domoReponse(rappel, json). */
+        /** « Mon bâtiment » : lit une base publique quand la page n'en a pas le droit elle-même. Seulement ces sites, en lecture. */
+        @JavascriptInterface fun lireWeb(url: String, reponse: String) {
+            Thread {
+                var code = 0; var corps = ""
+                try {
+                    val u = java.net.URL(url)
+                    val permis = u.protocol == "https" && listOf(".gouv.fr", ".geopf.fr", ".ign.fr", ".bdnb.io").any { u.host.endsWith(it) }
+                    if (permis) {
+                        val c = u.openConnection() as java.net.HttpURLConnection
+                        c.connectTimeout = 10_000; c.readTimeout = 20_000; c.instanceFollowRedirects = false; c.setRequestProperty("Accept", "application/json")
+                        code = c.responseCode
+                        val flux = if (code in 200..299) c.inputStream else c.errorStream
+                        val sortie = java.io.ByteArrayOutputStream(); val bloc = ByteArray(16384)
+                        flux?.use { e -> while (true) { val n = e.read(bloc); if (n < 0) break; sortie.write(bloc, 0, n); if (sortie.size() > 8_000_000) throw java.io.IOException("trop long") } }
+                        corps = sortie.toString("UTF-8"); c.disconnect()
+                    }
+                } catch (e: Exception) { code = 0; corps = "" }
+                appelerJs("App.webReponse && App.webReponse(" + JSONObject.quote(reponse) + "," + code + "," + JSONObject.quote(corps) + ")")
+            }.start()
+        }
         @JavascriptInterface fun domo(requete: String, rappel: String) {
             Thread {
                 val res = try {

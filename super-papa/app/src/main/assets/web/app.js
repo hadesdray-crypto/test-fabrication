@@ -16,8 +16,8 @@
   var CLE = "superpapa";
   var VIDE = {
     prenom: "", taches: [], rdv: [], equipe: [], cr: [], notesGuides: [], processus: [], projets: [], courses: [],
-    repas: {}, repasLivre: {}, restos: [], domo: { appareils: [], scenes: [], progs: [], comptes: {} }, budget: [], papiers: [], dates: [], voyages: [], traductions: [], signalements: [], favoris: [],
-    reglages: { voix: "", hauteur: 0.95, vitesse: 1, genre: "garcon", annonce: true, theme: "laiton" }
+    repas: {}, repasLivre: {}, restos: [], domo: { appareils: [], scenes: [], progs: [], comptes: {} }, budget: [], papiers: [], dates: [], voyages: [], traductions: [], signalements: [], favoris: [], notes: [], enfants: [], code: null, codeEssais: { n: 0, jusqua: 0 },
+    reglages: { voix: "", hauteur: 0.95, vitesse: 1, genre: "garcon", annonce: true, theme: "laiton", taille: "normale", dimanche: true }
   };
   var D;
   var retrouvees = false;
@@ -27,14 +27,18 @@
     if (!D || typeof D !== "object") D = {};
     for (var k in VIDE) if (D[k] === undefined) D[k] = JSON.parse(JSON.stringify(VIDE[k]));
     for (var r in VIDE.reglages) if (D.reglages[r] === undefined) D.reglages[r] = VIDE.reglages[r];
+    oublierAnnulations();
   }
   var derniereCopie = 0;
+  // Points d'accroche remplis par voyage.js : rappels, calendrier, « À suivre », recherche, fin du délai d'annulation
+  var EXT = { rappels: [], jour: [], suite: [], cherche: [], expire: [] };
   function sauver() {
     var js = JSON.stringify(D);
     try { localStorage.setItem(CLE, js); } catch (e) { toast("Mémoire pleine : supprime d'anciennes traductions dans Outils > Traducteur."); }
     var t = Date.now(); if (N && N.sauvegardeAuto && t - derniereCopie > 120000) { derniereCopie = t; try { N.sauvegardeAuto(js); } catch (e) { } }
     envoyerRappels();
   }
+  var annulables = []; // suppressions que l'on peut encore annuler
   charger();
 
   // ---------- Outils ----------
@@ -106,7 +110,7 @@
   function nettoyerVoyageVide() {
     if (!courant || courant.page !== "voyage") return;
     var v = trouver(D.voyages, courant.p.id);
-    if (v && !v.destination && !v.origine && !v.notes && !totalVoyage(v)) { retirer(D.voyages, v.id); sauver(); }
+    if (v && !v.destination && !v.origine && !v.notes && !v.depart && !v.retour && !totalVoyage(v) && !(v.reservations || []).length && !(v.releves || []).length && !(v.objets || []).length) { retirer(D.voyages, v.id); sauver(); }
   }
   function aller(page, params, remplacer) {
     if (modifie) { garde(function () { aller(page, params, remplacer); }); return; }
@@ -131,7 +135,9 @@
   function rafraichir() { var y = window.scrollY; rendre(); window.scrollTo(0, y); }
   function ongletDe(page) {
     if (/^domo/.test(page)) return "domotique";
-    var m = { accueil: "accueil", taches: "accueil", reglages: "accueil", voix: "accueil",
+    if (/^ent/.test(page)) return "manager";
+    if (/^(op_|gg-|batiment)/.test(page)) return "outils";
+    var m = { accueil: "accueil", taches: "accueil", reglages: "accueil", voix: "accueil", notes: "accueil", noteEdit: "accueil", rechercher: "accueil", bilan: "accueil", reservation: "outils",
       manager: "manager", personne: "manager", guide: "manager", cr: "manager", crEdit: "manager", psy: "manager", psyCat: "manager", fiche: "manager",
       projets: "projets", projetEdit: "projets", idees: "projets",
       foyer: "foyer", courses: "foyer", repas: "foyer", budget: "foyer", activites: "foyer", papiers: "foyer", dates: "foyer",
@@ -141,12 +147,17 @@
   function rendre() {
     modifie = false;
     var f = PAGES[courant.page] || PAGES.accueil;
-    $("#ecran").innerHTML = f(courant.p);
     var o = ongletDe(courant.page);
+    var ferme = o === "manager" && verrouille();
+    if (o === "manager" && codeActif() && !ferme) ouvertLe = Date.now();
+    montreVerrou = ferme;
+    $("#ecran").innerHTML = ferme ? pageVerrou() : f(courant.p);
     $$(".onglet").forEach(function (b) { b.classList.toggle("actif", b.getAttribute("data-onglet") === o); b.setAttribute("aria-current", b.getAttribute("data-onglet") === o ? "page" : "false"); });
+    if (ferme) return;
+    if (attente && attente.page === courant) rendreSaisie();
     if (APRES[courant.page]) APRES[courant.page](courant.p);
   }
-  var NOMS_PAGES = { accueil: "Aujourd'hui", taches: "Mes tâches", reglages: "Réglages", voix: "Choix de la voix", manager: "Manager", personne: "Fiche collaborateur", guide: "Guide manager", cr: "Comptes rendus", crEdit: "Compte rendu", psy: "Psychologie", psyCat: "Psychologie", fiche: "Fiche psychologie", projets: "Mes projets", projetEdit: "Projet", idees: "Idées de projets", foyer: "Foyer", courses: "Courses", repas: "Repas de la semaine", budget: "Budget", activites: "Activités avec les enfants", papiers: "Papiers et échéances", dates: "Dates à ne pas rater", outils: "Outils", calendrier: "Calendrier", rdvEdit: "Rendez-vous", traducteur: "Traducteur", traduction: "Traduction", voyages: "Voyages", voyage: "Voyage", processus: "Processus", processusModele: "Modèle de processus", processusEdit: "Processus" };
+  var NOMS_PAGES = { accueil: "Aujourd'hui", taches: "Mes tâches", reglages: "Réglages", voix: "Choix de la voix", manager: "Manager", personne: "Fiche collaborateur", guide: "Guide manager", cr: "Comptes rendus", crEdit: "Compte rendu", psy: "Psychologie", psyCat: "Psychologie", fiche: "Fiche psychologie", projets: "Mes projets", projetEdit: "Projet", idees: "Idées de projets", foyer: "Foyer", courses: "Courses", repas: "Repas de la semaine", budget: "Budget", activites: "Activités avec les enfants", papiers: "Papiers et échéances", dates: "Dates à ne pas rater", outils: "Outils", calendrier: "Calendrier", rdvEdit: "Rendez-vous", traducteur: "Traducteur", traduction: "Traduction", voyages: "Voyages", voyage: "Voyage", processus: "Processus", processusModele: "Modèle de processus", processusEdit: "Processus", notes: "Mes notes", noteEdit: "Note", rechercher: "Rechercher", bilan: "Point du dimanche", reservation: "Réservation" };
 
   function entete(surtitre, titre, opts) {
     opts = opts || {};
@@ -165,7 +176,8 @@
 
   // ---------- Agenda (rendez-vous de l'appli + agenda du téléphone) ----------
   function rdvDuJour(jour) {
-    var l = D.rdv.filter(function (r) { return r.date === jour; }).map(function (r) { return { heure: r.heure || "", titre: r.titre, lieu: r.lieu, cat: r.cat, id: r.id, appli: true }; });
+    var l = D.rdv.filter(function (r) { return tombe(r, jour); }).map(function (r) { return { heure: r.heure || "", titre: r.titre, lieu: r.lieu, cat: r.cat, id: r.id, appli: true, rep: r.rep }; });
+    EXT.jour.forEach(function (f) { l = l.concat(f(jour)); });
     var tel = agendaTel(jour);
     tel.forEach(function (e) {
       var dd = new Date(e.debut);
@@ -188,26 +200,192 @@
   function envoyerRappels() {
     if (!N || !N.rappels) return;
     var l = [], now = Date.now();
+    function ajouter(quand, titre, texte, ref, plus) { if (quand > now) { var o = { quand: quand, titre: titre, texte: texte, ref: ref }; for (var k in plus || {}) o[k] = plus[k]; l.push(o); } }
     D.rdv.forEach(function (r) {
       if (r.rappel === "" || r.rappel == null || !r.date) return;
       var h = (r.heure || "09:00").split(":");
-      var d = dateDe(r.date); d.setHours(+h[0] || 0, +h[1] || 0, 0, 0);
-      var q = d.getTime() - (+r.rappel) * 60000;
-      if (q > now) l.push({ quand: q, titre: r.titre, texte: (r.heure ? "À " + r.heure : "Aujourd'hui") + (r.lieu ? " — " + r.lieu : "") });
+      var jours = r.rep ? prochaines(r.date, r.rep, aujourdhui(), { jour: 90, semaine: 52, mois: 24, annee: 5 }[r.rep] || 1) : [r.date];
+      jours.forEach(function (j) {
+        var d = dateDe(j); d.setHours(+h[0] || 0, +h[1] || 0, 0, 0);
+        ajouter(d.getTime() - (+r.rappel) * 60000, r.titre, (r.heure ? "À " + r.heure : "Aujourd'hui") + (r.lieu ? " — " + r.lieu : ""), r.id);
+      });
     });
     D.papiers.forEach(function (p) {
       if (!p.echeance) return;
       var d = dateDe(p.echeance); if (!d) return;
-      [30, 7].forEach(function (j) { var x = new Date(d); x.setDate(x.getDate() - j); x.setHours(9, 0, 0, 0); if (x.getTime() > now) l.push({ quand: x.getTime(), titre: "Échéance : " + p.titre, texte: "Dans " + j + " jours (" + dateCourte(p.echeance) + ")." }); });
+      [30, 7].forEach(function (j) { var x = new Date(d); x.setDate(x.getDate() - j); x.setHours(9, 0, 0, 0); ajouter(x.getTime(), "Échéance : " + p.titre, "Dans " + j + " jours (" + dateCourte(p.echeance) + ").", p.id); });
     });
     D.dates.forEach(function (x) {
       var p = prochaineDate(x.date); if (!p) return;
       var d = dateDe(p); d.setDate(d.getDate() - 3); d.setHours(9, 0, 0, 0);
-      if (d.getTime() > now) l.push({ quand: d.getTime(), titre: x.titre, texte: "Dans 3 jours. Pense à préparer quelque chose." });
+      ajouter(d.getTime(), x.titre, "Dans 3 jours. Pense à préparer quelque chose.", x.id);
     });
-    D.taches.forEach(function (t) { if (!t.fait && t.heure) { var h = t.heure.split(":"); var d = dateDe(t.date || aujourdhui()); d.setHours(+h[0], +h[1], 0, 0); if (d.getTime() > now) l.push({ quand: d.getTime(), titre: "À faire : " + t.titre, texte: "C'est l'heure." }); } });
+    D.taches.forEach(function (t) { if (!t.fait && t.heure) { var h = t.heure.split(":"); var d = dateDe(t.date || aujourdhui()); d.setHours(+h[0], +h[1], 0, 0); ajouter(d.getTime(), "À faire : " + t.titre, "C'est l'heure.", t.id, { tache: true }); } });
+    if (D.reglages.dimanche) { var dim = dateDe(aujourdhui()); dim.setDate(dim.getDate() + (7 - dim.getDay()) % 7); dim.setHours(18, 0, 0, 0); for (var i = 0; i < 8; i++) { ajouter(dim.getTime(), "Point du dimanche", "Regarde ta semaine et choisis les 3 priorités de la suivante.", "bilan", { page: "bilan" }); dim.setDate(dim.getDate() + 7); } }
+    EXT.rappels.forEach(function (f) { f(ajouter); });
     try { N.rappels(JSON.stringify(l)); } catch (e) { }
+    // Les rappels « Dans 1 heure » d'un élément terminé ou supprimé ne sonnent pas
+    if (N.reportsValides) try {
+      var refs = ["bilan"];
+      D.taches.forEach(function (t) { if (!t.fait) refs.push(t.id); });
+      [D.rdv, D.papiers, D.dates].forEach(function (z) { z.forEach(function (x) { refs.push(x.id); }); });
+      D.voyages.forEach(function (v) { (v.reservations || []).forEach(function (x) { refs.push(x.id); }); });
+      N.reportsValides(JSON.stringify(refs));
+    } catch (e) { }
   }
+
+  // ---------- Répétitions ----------
+  var REPETITIONS = [["", "Jamais"], ["jour", "Chaque jour"], ["semaine", "Chaque semaine"], ["mois", "Chaque mois"], ["annee", "Chaque année"]];
+  function nomRep(r) { for (var i = 1; i < REPETITIONS.length; i++) if (REPETITIONS[i][0] === r) return REPETITIONS[i][1].toLowerCase(); return ""; }
+  function optionsRep(v) { return REPETITIONS.map(function (o) { return '<option value="' + o[0] + '"' + ((v || "") === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join(""); }
+  // k-ième répétition à partir de la première date : le 31 et le 29 février reviennent au dernier jour quand le mois est plus court
+  function occurrence(base, r, k) {
+    var d = dateDe(base);
+    if (r === "jour" || r === "semaine") return iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + k * (r === "jour" ? 1 : 7)));
+    var a = d.getFullYear() + (r === "annee" ? k : 0), m = d.getMonth() + (r === "mois" ? k : 0);
+    var fin = new Date(a, m + 1, 0).getDate();
+    return iso(new Date(a, m, Math.min(d.getDate(), fin)));
+  }
+  function prochaines(base, r, depuis, n) {
+    var sortie = [], unite = { jour: 1, semaine: 7, mois: 31, annee: 366 }[r];
+    if (!unite || !dateDe(base)) return base >= depuis ? [base] : [];
+    var k = Math.max(0, Math.floor((dateDe(depuis) - dateDe(base)) / 86400000 / unite) - 1);
+    for (var essai = 0; sortie.length < n && essai < n + 80; essai++, k++) { var j = occurrence(base, r, k); if (j >= depuis) sortie.push(j); }
+    return sortie;
+  }
+  function tombe(r, jour) { if (!r.rep) return r.date === jour; return !!r.date && jour >= r.date && prochaines(r.date, r.rep, jour, 1)[0] === jour; }
+  function lendemain(j, n) { var d = dateDe(j); d.setDate(d.getDate() + (n == null ? 1 : n)); return iso(d); }
+  // Cocher une tâche : si elle se répète, la suivante est créée ; décocher retire la suivante tant qu'elle n'a pas été touchée
+  function cocher(t, fait, le) {
+    t.fait = fait; t.faitLe = fait ? (le || aujourdhui()) : "";
+    if (t.projet && fait) { var pj = trouver(D.projets, t.projet); if (pj) pj.maj = aujourdhui(); }
+    if (fait && t.rep && !(t.suiv && trouver(D.taches, t.suiv))) {
+      var base = t.debut || t.date || aujourdhui(), depuis = lendemain(t.date || aujourdhui());
+      if (depuis < aujourdhui()) depuis = aujourdhui();
+      var n = { id: id(), titre: t.titre, cat: t.cat, date: prochaines(base, t.rep, depuis, 1)[0], debut: base, heure: t.heure || "", prio: false, fait: false, rep: t.rep };
+      if (t.projet) n.projet = t.projet;
+      D.taches.push(n); t.suiv = n.id; t.suivTrace = JSON.stringify(n);
+    } else if (!fait && t.suiv) {
+      var s2 = trouver(D.taches, t.suiv);
+      if (s2 && JSON.stringify(s2) === t.suivTrace) { retirer(D.taches, t.suiv); delete t.suiv; delete t.suivTrace; }
+    }
+  }
+  function reprendreFaits() {
+    if (!N || !N.faitsNotification) return;
+    var l = []; try { l = JSON.parse(N.faitsNotification() || "[]"); } catch (e) { return; }
+    var n = 0;
+    l.forEach(function (x) { var t = trouver(D.taches, x.id); if (t && !t.fait) { cocher(t, true, x.le); n++; } });
+    if (!n) return;
+    sauver(); if (courant && !modifie && $("#fenetre").hidden) rafraichir();
+    toast(n > 1 ? n + " tâches cochées depuis les rappels." : "Tâche cochée depuis le rappel.");
+  }
+
+  // ---------- Annuler une suppression (5 secondes) ----------
+  // On note ce qu'il y avait dans les listes avant l'action, puis on repère ce qui a disparu.
+  // Annuler ne fait que remettre ces éléments : rien d'autre n'est touché.
+  function photoListes() {
+    var r = [];
+    (function voir(o) {
+      Object.keys(o).forEach(function (k) {
+        var v = o[k]; if (!v || typeof v !== "object") return;
+        if (Array.isArray(v)) { r.push({ p: o, k: k, a: v.slice() }); v.forEach(function (x) { if (x && typeof x === "object") voir(x); }); }
+        else voir(v);
+      });
+    })(D);
+    return r;
+  }
+  function disparus(avant) {
+    var r = [];
+    avant.forEach(function (e) {
+      var l = Array.isArray(e.p[e.k]) ? e.p[e.k] : [];
+      e.a.forEach(function (x, i) { if (l.indexOf(x) < 0) r.push({ p: e.p, k: e.k, x: x, avant: e.a[i - 1], apres: e.a[i + 1], i: i }); });
+    });
+    return r;
+  }
+  function proposerAnnulation(retraits) {
+    if (!retraits.length) return;
+    var g = { r: retraits };
+    g.t = setTimeout(function () {
+      var i = annulables.indexOf(g); if (i >= 0) annulables.splice(i, 1);
+      g.r.forEach(function (e) { EXT.expire.forEach(function (f) { f(e.x); }); });
+      barreAnnuler();
+    }, 5000);
+    annulables.push(g); barreAnnuler();
+  }
+  function barreAnnuler() {
+    var b = $("#annuler");
+    if (!b) { b = document.createElement("div"); b.id = "annuler"; b.setAttribute("role", "status"); document.body.appendChild(b); }
+    b.hidden = !annulables.length; document.documentElement.classList.toggle("avec-annuler", !b.hidden);
+    b.innerHTML = annulables.length ? '<span>' + (annulables.length > 1 ? annulables.length + " suppressions" : "Supprimé") + '</span><button class="bouton" data-act="annuler">Annuler</button>' : "";
+  }
+  function oublierAnnulations() { if (!annulables || !annulables.length) return; annulables.forEach(function (g) { clearTimeout(g.t); }); annulables = []; barreAnnuler(); }
+  function annuler() {
+    var g = annulables.pop(); if (!g) return;
+    clearTimeout(g.t);
+    var domo = false;
+    g.r.forEach(function (e) {
+      var l = Array.isArray(e.p[e.k]) ? e.p[e.k] : (e.p[e.k] = []);
+      if (e.p === D.domo || e.k === "actions" && e.x && e.x.appareil) domo = true;
+      if (l.indexOf(e.x) >= 0 || e.x && e.x.id && l.some(function (y) { return y && y.id === e.x.id; })) return;
+      var pos = e.avant !== undefined && l.indexOf(e.avant) >= 0 ? l.indexOf(e.avant) + 1 : e.apres !== undefined && l.indexOf(e.apres) >= 0 ? l.indexOf(e.apres) : Math.min(e.i, l.length);
+      l.splice(pos, 0, e.x);
+    });
+    sauver(); cacheTel = {};
+    if (domo && window.App && window.App._domo) window.App._domo.sauver();
+    barreAnnuler();
+    var am = document.getElementById("ameliorations");
+    if (am && am.shadowRoot) { var bt = am.shadowRoot.querySelector('[data-a="type"].on'); if (bt) bt.click(); }
+    if (!modifie) rafraichir();
+    toast("Remis à sa place.");
+  }
+  var SUPPRIME = /^(courses-vider|(.*-)?suppr(-.*)?|d-scene-retirer)$/, avantSuppr = null;
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-act]"); avantSuppr = b && SUPPRIME.test(b.getAttribute("data-act")) ? photoListes() : null; }, true);
+  window.addEventListener("click", function () { if (!avantSuppr) return; var a = avantSuppr; avantSuppr = null; proposerAnnulation(disparus(a)); });
+
+  // ---------- Code de la partie Manager ----------
+  var ouvertLe = 0, montreVerrou = false, attente = null; // « attente » : saisie en cours mise de côté pendant le verrouillage
+  var DELAI_CODE = 5 * 60000;
+  function codeActif() { return !!(D.code && D.code.h); }
+  function verrouille() { return codeActif() && Date.now() - ouvertLe > DELAI_CODE; }
+  function hexa(b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join(""); }
+  function condense(code, sel) {
+    if (!window.crypto || !crypto.subtle) return Promise.reject(new Error("indisponible"));
+    var o = new Uint8Array(sel.match(/../g).map(function (x) { return parseInt(x, 16); }));
+    return crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveBits"]).then(function (cle) {
+      return crypto.subtle.deriveBits({ name: "PBKDF2", salt: o, iterations: 150000, hash: "SHA-256" }, cle, 256);
+    }).then(hexa);
+  }
+  // Rend une promesse vraie si le code est le bon ; après 5 erreurs, il faut patienter 30 secondes
+  function verifierCode(code) {
+    var e = D.codeEssais || (D.codeEssais = { n: 0, jusqua: 0 });
+    var reste = Math.ceil((e.jusqua - Date.now()) / 1000);
+    if (reste > 0) { toast("Trop d'essais : attends " + Math.min(reste, 30) + " secondes."); return Promise.resolve(false); }
+    return condense(code, D.code.s).then(function (h) {
+      if (h === D.code.h) { e.n = 0; e.jusqua = 0; sauver(); return true; }
+      e.n++; if (e.n >= 5) { e.n = 0; e.jusqua = Date.now() + 30000; } sauver(); toast(e.jusqua > Date.now() ? "Code faux. Attends 30 secondes avant de réessayer." : "Code faux."); return false;
+    });
+  }
+  function champCode(nom, libelle) { return '<label class="champ">' + libelle + '<input type="password" inputmode="numeric" autocomplete="off" maxlength="6" name="' + nom + '" id="code-' + nom + '"></label>'; }
+  function pageVerrou() {
+    return entete("Partie Manager", "Code demandé", { sous: "Tes notes d'équipe sont protégées par ton code à 6 chiffres." }) + '<form class="carte form" data-form="deverrou">' + champCode("code", "Code à 6 chiffres") + '<button class="bouton plein" type="submit">Ouvrir</button></form>';
+  }
+  function deverrouiller(f) {
+    verifierCode(f.code.value).then(function (ok) { if (!ok) { f.code.value = ""; return; } ouvertLe = Date.now(); rafraichir(); }).catch(function () { toast("Vérification impossible sur ce téléphone."); });
+  }
+  function rendreSaisie() { var z = $("#ecran"); z.innerHTML = ""; z.appendChild(attente.contenu); modifie = true; attente = null; }
+  function reverrouiller() {
+    if (montreVerrou || !courant || ongletDe(courant.page) !== "manager" || !verrouille()) return false;
+    fermerFenetre();
+    if (modifie) { var f = document.createDocumentFragment(), z = $("#ecran"); while (z.firstChild) f.appendChild(z.firstChild); attente = { page: courant, contenu: f }; }
+    rafraichir(); return true;
+  }
+  function toucheManager(e) {
+    if (!codeActif() || !courant || montreVerrou || ongletDe(courant.page) !== "manager") return;
+    if (reverrouiller()) { e.preventDefault(); e.stopPropagation(); } else ouvertLe = Date.now();
+  }
+  document.addEventListener("click", toucheManager, true);
+  document.addEventListener("input", toucheManager, true);
+
   function prochaineDate(md) { // "MM-JJ" ou "AAAA-MM-JJ" : prochaine occurrence annuelle
     var p = String(md || "").split("-"); if (p.length < 2) return null;
     var m = +p[p.length - 2], j = +p[p.length - 1]; var a = new Date().getFullYear();
@@ -250,7 +428,7 @@
   // Encart « Améliorations à apporter » (ameliorations.js) : les idées sont gardées avec le reste des données
   function encartAmelio() { return '<div class="carte"><h3>Améliorations à apporter</h3><p class="doux">Une idée ou un défaut ? Écris-le, garde-le, envoie-le quand tu veux.</p><button class="bouton second" data-amelio>Écrire une idée</button></div>'; }
   window.AMELIO_CFG = { app: "Super Papa", version: function () { return N && N.version ? N.version() : ""; }, page: function () { return NOMS_PAGES[courant.page] || ""; },
-    lire: function () { return D.ameliorations || []; }, ecrire: function (l) { D.ameliorations = l; sauver(); },
+    lire: function () { return D.ameliorations || []; }, ecrire: function (l) { var avant = photoListes().filter(function (e) { return e.p === D && e.k === "ameliorations"; }); D.ameliorations = l; sauver(); proposerAnnulation(disparus(avant)); },
     partager: N && N.partagerTexte ? function (t, x) { N.partagerTexte(t, x); } : null,
     fond: "var(--fond)", carte: "var(--carte)", texte: "var(--texte)", doux: "var(--doux)", bord: "var(--bord2)", accent: "var(--accent)", surAccent: "var(--sur-accent)" };
   PAGES.accueil = function () {
@@ -260,6 +438,9 @@
     var rdv = rdvDuJour(j);
     var bonjour = D.prenom ? "Bonjour, " + D.prenom : "Bonjour";
     var h = entete(dateLongue(new Date()), bonjour, { retour: false, reglages: true, lire: true, sous: prio.length + " priorité" + (prio.length > 1 ? "s" : "") + ", " + rdv.length + " rendez-vous aujourd'hui." });
+    h += '<button class="bouton plein gros" data-act="ajout-vite">Ajouter vite</button><div class="boutons"><button class="bouton discret" data-act="aller" data-page="rechercher">' + I.traduire + 'Rechercher</button><button class="bouton discret" data-act="aller" data-page="notes">' + I.note + 'Mes notes</button></div>';
+    var js = new Date().getDay();
+    if (js === 0 || js === 1) h += '<button class="carte accent" style="text-align:left;color:inherit;font:inherit" data-act="aller" data-page="bilan"><span class="surtitre">Point du dimanche</span><h3>Ta semaine en une page</h3><p class="doux">Ce qui est fait, ce qui reste, et tes 3 priorités pour la suite.</p></button>';
     h += '<section class="section"><div class="section-tete"><h2>Mes 3 priorités</h2><span class="doux petit">' + faites + " / " + prio.length + ' faite' + (faites > 1 ? "s" : "") + '</span></div>';
     if (prio.length) h += '<div class="progression"><div style="width:' + Math.round(100 * faites / prio.length) + '%"></div></div>';
     if (!prio.length) h += '<div class="carte tirets"><p class="doux">Aucune priorité pour aujourd\'hui. Choisis les 3 choses qui comptent vraiment.</p></div>';
@@ -267,13 +448,16 @@
     h += '<div class="boutons"><button class="bouton second" data-act="aller" data-page="taches">' + I.liste + 'Mes tâches</button><button class="bouton discret" data-act="dicter-tache">' + I.micro + 'Dicter une tâche</button></div></section>';
     h += '<section class="section"><h2>Agenda du jour</h2><div class="liste">';
     if (!rdv.length) h += '<div class="vide">Rien de prévu. <button class="retour" data-act="aller" data-page="rdvEdit" data-date="' + j + '">Ajouter un rendez-vous</button></div>';
-    rdv.forEach(function (r) { h += (r.appli ? '<button class="ligne" data-act="aller" data-page="rdvEdit" data-id="' + r.id + '">' : '<div class="ligne">') + '<span class="heure">' + esc(r.heure || "Jour") + '</span><div class="corps"><b>' + esc(r.titre) + '</b>' + (r.lieu ? '<span class="doux petit">' + esc(r.lieu) + '</span>' : "") + '</div>' + (r.cat === "Téléphone" ? '<span class="etiquette neutre">Agenda</span>' : "") + (r.appli ? '</button>' : '</div>'); });
+    rdv.forEach(function (r) { h += ligneAgenda(r, r.lieu ? esc(r.lieu) : "", r.cat === "Téléphone" ? '<span class="etiquette neutre">Agenda</span>' : r.page ? '<span class="etiquette neutre">Voyage</span>' : ""); });
     h += '</div>' + (rdv.length ? '<button class="bouton discret" data-act="aller" data-page="rdvEdit" data-date="' + j + '">Ajouter un rendez-vous</button>' : "") + '</section>';
-    var avenir = aVenir();
-    if (avenir.length) {
-      h += '<section class="section"><h2>À venir</h2><div class="liste">';
-      avenir.slice(0, 6).forEach(function (a) { h += '<button class="ligne" data-act="aller" data-page="' + a.page + '"><div class="corps"><b>' + esc(a.titre) + '</b><span class="doux petit">' + esc(a.quand) + '</span></div><span class="etiquette ' + (a.j <= 7 ? "alerte" : "neutre") + '">' + (a.j < 0 ? "En retard" : a.j === 0 ? "Aujourd'hui" : "J-" + a.j) + '</span></button>'; });
-      h += '</div></section>';
+    var avenir = aVenir(), ferme = verrouille();
+    if (avenir.length || ferme) {
+      var tout = !!(courant && courant.p.tout), vus = tout ? avenir : avenir.slice(0, 8);
+      h += '<section class="section"><h2>À suivre</h2>';
+      if (ferme) h += '<p class="doux petit">Les éléments de ton équipe sont cachés tant que la partie Manager est fermée.</p>';
+      if (vus.length) h += '<div class="liste">' + vus.map(function (a) { var et = a.badge && a.j >= 0 ? a.badge : a.j < 0 ? "En retard" : a.j === 0 ? "Aujourd'hui" : "J-" + a.j; return '<button class="ligne" data-act="aller" data-page="' + a.page + '"' + attrs(a.params) + '><div class="corps"><b>' + esc(a.titre) + '</b><span class="doux petit">' + esc(a.quand) + '</span></div><span class="etiquette ' + (a.j < 0 || !a.badge && a.j <= 7 ? "alerte" : "neutre") + '">' + et + '</span></button>'; }).join("") + '</div>';
+      if (avenir.length > 8) h += '<button class="bouton discret" data-act="tout-suivre">' + (tout ? "Voir moins" : "Tout voir (" + avenir.length + ")") + '</button>';
+      h += '</section>';
     }
     var fj = ficheDuJour();
     if (fj) h += '<button class="carte accent" style="text-align:left;color:inherit;font:inherit" data-act="aller" data-page="fiche" data-cat="' + esc(fj.c.id) + '" data-fiche="' + esc(fj.f.id) + '"><span class="surtitre">Fiche psychologie du jour</span><h3>' + esc(fj.f.titre) + '</h3><p class="doux">' + esc(fj.f.resume) + '</p><span style="color:var(--accent);font-weight:700;font-size:14px">Lire la fiche</span></button>';
@@ -283,18 +467,47 @@
     h += encartAmelio();
     return h;
   };
+  function attrs(p) { var h = ""; for (var k in p || {}) h += ' data-' + k + '="' + esc(p[k]) + '"'; return h; }
   function aVenir() {
-    var l = [];
+    var l = [], ferme = verrouille(), auj = aujourdhui();
     D.papiers.forEach(function (p) { var n = joursAvant(p.echeance); if (n <= 60) l.push({ titre: p.titre, quand: (n < 0 ? "Échéance dépassée depuis le " : "Échéance le ") + dateCourte(p.echeance), j: n, page: "papiers" }); });
     D.taches.forEach(function (t) { var n = joursAvant(t.date); if (!t.fait && t.date && n < 0) l.push({ titre: t.titre, quand: "En retard depuis le " + dateCourte(t.date), j: n, page: "taches" }); });
-    D.cr.forEach(function (c) { (c.actions || []).forEach(function (a) { var n = joursAvant(a.quand); if (!a.fait && a.quand && n <= 7) l.push({ titre: "Action : " + a.t + (a.qui ? " (" + a.qui + ")" : ""), quand: (n < 0 ? "En retard depuis le " : "Pour le ") + dateCourte(a.quand), j: n, page: "cr" }); }); });
     D.dates.forEach(function (d) { var p = prochaineDate(d.date); var n = joursAvant(p); if (n >= 0 && n <= 30) l.push({ titre: d.titre, quand: dateLongue(p), j: n, page: "dates" }); });
-    D.rdv.forEach(function (r) { var n = joursAvant(r.date); if (n >= 1 && n <= 7) l.push({ titre: r.titre, quand: dateLongue(r.date) + (r.heure ? " à " + r.heure : ""), j: n, page: "calendrier" }); });
-    D.equipe.forEach(function (p) { var n = joursAvant(p.prochain); if (n >= 0 && n <= 7) l.push({ titre: "Entretien : " + p.nom, quand: dateLongue(p.prochain), j: n, page: "manager" }); });
+    D.rdv.forEach(function (r) { var j = r.rep ? prochaines(r.date, r.rep, lendemain(auj), 1)[0] : r.date; var n = joursAvant(j); if (n >= 1 && n <= 7) l.push({ titre: r.titre, quand: dateLongue(j) + (r.heure ? " à " + r.heure : ""), j: n, page: "calendrier", params: { jour: j } }); });
+    D.projets.forEach(function (x) {
+      if (x.statut === "fait" || !x.etape || etapeFaite(x)) return;
+      var n = x.etapeDate ? joursAvant(x.etapeDate) : 9999; if (x.etapeDate && n > 30) return;
+      l.push({ titre: x.etape, quand: "Prochaine étape de « " + x.titre + " »" + (x.etapeDate ? " · " + dateCourte(x.etapeDate) : ""), j: x.etapeDate ? n : 9, badge: x.etapeDate ? "" : "Projet", page: "projetEdit", params: { id: x.id } });
+    });
+    if (!ferme) {
+      D.cr.forEach(function (c) { (c.actions || []).forEach(function (a) { var n = joursAvant(a.quand); if (!a.fait && a.quand && n <= 7) l.push({ titre: "Action : " + a.t + (a.qui ? " (" + a.qui + ")" : ""), quand: (n < 0 ? "En retard depuis le " : "Pour le ") + dateCourte(a.quand), j: n, page: "crEdit", params: { id: c.id } }); }); });
+      D.equipe.forEach(function (p) {
+        var e = entretienDu(p), n = joursAvant(p.prochain);
+        if (e && e < auj) l.push({ titre: "Entretien : " + p.nom, quand: "En retard depuis le " + dateCourte(e), j: joursAvant(e), page: "personne", params: { id: p.id } });
+        else if (n >= 0 && n <= 7) l.push({ titre: "Entretien : " + p.nom, quand: dateLongue(p.prochain), j: n, page: "personne", params: { id: p.id } });
+        else if (e && joursAvant(e) <= 7 && !(n > 7)) l.push({ titre: "Entretien : " + p.nom, quand: "À faire avant le " + dateCourte(e), j: joursAvant(e), page: "personne", params: { id: p.id } });
+        (p.promesses || []).forEach(function (q) { if (!q.fait) l.push({ titre: "Promis à " + p.nom + " : " + q.t, quand: q.d ? "Promis le " + dateCourte(q.d) : "Promesse à tenir", j: 8, badge: "Promesse", page: "personne", params: { id: p.id } }); });
+      });
+    }
+    EXT.suite.forEach(function (f) { f(l); });
     return l.sort(function (a, b) { return a.j - b.j; });
   }
+  // Rythme d'entretien : date à laquelle le prochain devait avoir lieu (ou rien)
+  var RYTHMES = [["", "Aucun"], ["s2", "Toutes les 2 semaines"], ["m1", "Tous les mois"], ["m2", "Tous les 2 mois"], ["m3", "Tous les 3 mois"]];
+  function entretienDu(p) {
+    var du = "";
+    if (p.rythme) { var base = p.dernier || p.depuis || aujourdhui(); du = p.rythme === "s2" ? lendemain(base, 14) : occurrence(base, "mois", +p.rythme.slice(1)); }
+    if (p.prochain && p.prochain > aujourdhui()) return "";
+    if (p.prochain && p.prochain < aujourdhui() && !(p.dernier && p.dernier >= p.prochain) && (!du || p.prochain < du)) du = p.prochain;
+    return du;
+  }
+  function etapeFaite(x) { var t = x.etapeTache && trouver(D.taches, x.etapeTache); return !!(t && t.fait); }
+  function ligneAgenda(r, sous, etiquette) {
+    var lien = r.appli ? ' data-act="aller" data-page="rdvEdit" data-id="' + r.id + '"' : r.page ? ' data-act="aller" data-page="' + r.page + '"' + attrs(r.params) : "";
+    return (lien ? '<button class="ligne"' + lien + '>' : '<div class="ligne">') + '<span class="heure">' + esc(r.heure || "Jour") + '</span><div class="corps"><b>' + esc(r.titre) + '</b>' + (sous ? '<span class="doux petit">' + sous + '</span>' : "") + '</div>' + (etiquette || "") + (lien ? '</button>' : '</div>');
+  }
   function ligneTache(t) {
-    return '<label class="tache' + (t.fait ? " faite" : "") + '"><input type="checkbox" data-act="cocher-tache" data-id="' + t.id + '"' + (t.fait ? " checked" : "") + ' aria-label="Marquer comme faite"><div class="corps"><b>' + esc(t.titre) + '</b><span class="doux petit">' + esc(t.cat) + (t.date ? " · " + dateCourte(t.date) : "") + (t.heure ? " · " + t.heure : "") + (t.fait && t.faitLe ? " · faite" : "") + '</span></div>' + etiquetteCat(t.cat) + '</label>';
+    return '<label class="tache' + (t.fait ? " faite" : "") + '"><input type="checkbox" data-act="cocher-tache" data-id="' + t.id + '"' + (t.fait ? " checked" : "") + ' aria-label="Marquer comme faite"><div class="corps"><b>' + esc(t.titre) + '</b><span class="doux petit">' + esc(t.cat) + (t.date ? " · " + dateCourte(t.date) : "") + (t.heure ? " · " + t.heure : "") + (t.rep ? " · " + nomRep(t.rep) : "") + (t.fait && t.faitLe ? " · faite" : "") + '</span></div>' + etiquetteCat(t.cat) + '</label>';
   }
 
   // ---------- Tâches ----------
@@ -303,15 +516,132 @@
     var l = D.taches.filter(function (t) { return filtre === "faites" ? t.fait : !t.fait; });
     l.sort(function (a, b) { return (b.prio ? 1 : 0) - (a.prio ? 1 : 0) || String(a.date || "9").localeCompare(String(b.date || "9")); });
     var h = entete("Aujourd'hui", "Mes tâches", { sous: "Coche l'étoile pour en faire une des 3 priorités." });
-    h += '<form class="carte form" data-form="tache"><label class="champ">Nouvelle tâche<input name="titre" required maxlength="140" placeholder="Ex. : appeler le fournisseur"></label><div class="ligne-champs"><label class="champ">Catégorie<select name="cat"><option>Travail</option><option>Famille</option><option>Perso</option></select></label><label class="champ">Pour le<input type="date" name="date"></label></div><div class="ligne-champs"><label class="champ">Heure (rappel)<input type="time" name="heure"></label><label class="bascule" style="align-self:end"><input type="checkbox" name="prio">Priorité du jour</label></div><div class="boutons"><button class="bouton" type="submit">' + I.plus + 'Ajouter</button><button class="bouton discret" type="button" data-act="dicter-tache">' + I.micro + 'Dicter</button></div></form>';
+    h += '<form class="carte form" data-form="tache"><label class="champ">Nouvelle tâche<input name="titre" required maxlength="140" placeholder="Ex. : appeler le fournisseur"></label><div class="ligne-champs"><label class="champ">Catégorie<select name="cat"><option>Travail</option><option>Famille</option><option>Perso</option></select></label><label class="champ">Pour le<input type="date" name="date"></label></div><div class="ligne-champs"><label class="champ">Heure (rappel)<input type="time" name="heure"></label><label class="bascule" style="align-self:end"><input type="checkbox" name="prio">Priorité du jour</label></div><label class="champ">Répéter<select name="rep">' + optionsRep("") + '</select></label><div class="boutons"><button class="bouton" type="submit">' + I.plus + 'Ajouter</button><button class="bouton discret" type="button" data-act="dicter-tache">' + I.micro + 'Dicter</button></div></form>';
     h += '<div class="segments"><button data-act="filtre-taches" data-v="afaire" class="' + (filtre === "afaire" ? "actif" : "") + '">À faire</button><button data-act="filtre-taches" data-v="faites" class="' + (filtre === "faites" ? "actif" : "") + '">Faites</button></div>';
     if (!l.length) h += '<p class="vide">' + (filtre === "faites" ? "Aucune tâche terminée." : "Rien à faire pour l'instant.") + '</p>';
     l.forEach(function (t) {
-      h += '<div class="tache' + (t.fait ? " faite" : "") + '"><input type="checkbox" class="coche" data-act="cocher-tache" data-id="' + t.id + '"' + (t.fait ? " checked" : "") + ' aria-label="Marquer comme faite"><button class="corps" data-act="editer-tache" data-id="' + t.id + '" style="background:none;border:none;color:inherit;font:inherit;text-align:left;padding:0" aria-label="Modifier la tâche"><b>' + esc(t.titre) + '</b><span class="doux petit">' + esc(t.cat) + (t.date ? " · " + dateCourte(t.date) : "") + (t.heure ? " · " + t.heure : "") + ' · toucher pour modifier</span></button><button class="rond" data-act="prio-tache" data-id="' + t.id + '" aria-label="' + (t.prio ? "Retirer des priorités" : "Mettre en priorité") + '" style="' + (t.prio ? "color:var(--accent);border-color:var(--accent)" : "") + '">' + I.etoile + '</button><button class="rond" data-act="suppr" data-liste="taches" data-id="' + t.id + '" aria-label="Supprimer">' + I.poubelle + '</button></div>';
+      h += '<div class="tache' + (t.fait ? " faite" : "") + '"><input type="checkbox" class="coche" data-act="cocher-tache" data-id="' + t.id + '"' + (t.fait ? " checked" : "") + ' aria-label="Marquer comme faite"><button class="corps" data-act="editer-tache" data-id="' + t.id + '" style="background:none;border:none;color:inherit;font:inherit;text-align:left;padding:0" aria-label="Modifier la tâche"><b>' + esc(t.titre) + '</b><span class="doux petit">' + esc(t.cat) + (t.date ? " · " + dateCourte(t.date) : "") + (t.heure ? " · " + t.heure : "") + (t.rep ? " · " + nomRep(t.rep) : "") + ' · toucher pour modifier</span></button><button class="rond" data-act="prio-tache" data-id="' + t.id + '" aria-label="' + (t.prio ? "Retirer des priorités" : "Mettre en priorité") + '" style="' + (t.prio ? "color:var(--accent);border-color:var(--accent)" : "") + '">' + I.etoile + '</button><button class="rond" data-act="suppr" data-liste="taches" data-id="' + t.id + '" aria-label="Supprimer">' + I.poubelle + '</button></div>';
     });
     return h;
   };
   function nbPrio() { var j = aujourdhui(); return D.taches.filter(function (t) { return t.prio && (!t.fait || t.faitLe === j); }).length; }
+
+  // ---------- Notes ----------
+  PAGES.notes = function (p) {
+    var ancien = p.tri === "ancien";
+    var l = D.notes.slice().sort(function (a, b) { var x = String(a.d), y = String(b.d); return ancien ? x.localeCompare(y) : y.localeCompare(x); });
+    var h = entete("Aujourd'hui", "Mes notes", { sous: "Ce que tu ne veux pas oublier." });
+    h += '<button class="bouton plein" data-act="aller" data-page="noteEdit">Nouvelle note</button>';
+    if (l.length > 1) h += '<div class="segments"><button data-act="tri" data-v="recent" class="' + (ancien ? "" : "actif") + '">Récentes d\'abord</button><button data-act="tri" data-v="ancien" class="' + (ancien ? "actif" : "") + '">Anciennes d\'abord</button></div>';
+    h += '<div class="liste">' + (l.length ? l.map(function (n) { return '<div class="ligne"><button class="corps" data-act="aller" data-page="noteEdit" data-id="' + n.id + '" style="background:none;border:none;color:inherit;font:inherit;text-align:left;padding:0"><b>' + esc(titreNote(n)) + '</b><span class="doux petit">' + dateCourte(n.d.slice(0, 10)) + '</span></button><button class="rond" data-act="suppr" data-liste="notes" data-id="' + n.id + '" aria-label="Supprimer">' + I.poubelle + '</button></div>'; }).join("") : '<div class="vide">Aucune note pour l\'instant.</div>') + '</div>';
+    return h;
+  };
+  function titreNote(n) { var t = String(n.t || "").split("\n")[0]; return t.length > 70 ? t.slice(0, 70) + "…" : t; }
+  PAGES.noteEdit = function (p) {
+    var n = p.id ? trouver(D.notes, p.id) : null;
+    var h = entete("Mes notes", n ? "Modifier la note" : "Nouvelle note", { lire: !!n, sous: n ? "Écrite le " + dateLongue(n.d.slice(0, 10)) : "" });
+    h += '<form class="form" data-form="note" data-id="' + (n ? n.id : "") + '"><label class="champ">Note<textarea name="t" rows="9" required>' + esc(n ? n.t : "") + '</textarea></label><button class="bouton discret" type="button" data-act="dicter-champ" data-cible="t">' + I.micro + 'Dicter</button><button class="bouton plein" type="submit">' + I.sauve + 'Enregistrer</button></form>';
+    if (n) h += '<button class="bouton danger" data-act="suppr" data-liste="notes" data-id="' + n.id + '" data-retour="1">' + I.poubelle + 'Supprimer</button>';
+    return h;
+  };
+  function ageDe(e) { return Math.max(0, new Date().getFullYear() - e.annee); }
+  function ageTexte(a) { return a === 0 ? "moins d'un an" : a + " an" + (a > 1 ? "s" : ""); }
+
+  // ---------- Ajout rapide ----------
+  var SORTES = [["tache", "Tâche"], ["rdv", "Rendez-vous"], ["course", "Course"], ["note", "Note"]];
+  function ouvrirAjout() {
+    ouvrirFenetre("Ajouter vite", '<div class="grille2" id="aj-sortes">' + SORTES.map(function (x, i) { return '<button class="bouton ' + (i ? "discret" : "") + '" data-act="aj-sorte" data-v="' + x[0] + '" aria-pressed="' + !i + '">' + x[1] + '</button>'; }).join("") + '</div><label class="champ">Écris ou dicte<textarea id="aj-texte" rows="3" maxlength="300"></textarea></label><button class="bouton discret" data-act="aj-dicter">' + I.micro + 'Dicter</button><div class="ligne-champs" id="aj-quand"><label class="champ">Date<input type="date" id="aj-date" value="' + aujourdhui() + '"></label><label class="champ">Heure<input type="time" id="aj-heure"></label></div>', '<button class="bouton discret" data-act="fermer">Annuler</button><button class="bouton" data-act="aj-ok">Ajouter</button>');
+    $("#fenetre").setAttribute("data-sorte", "tache");
+  }
+  function validerAjout() {
+    var sorte = $("#fenetre").getAttribute("data-sorte"), t = $("#aj-texte").value.trim(), date = $("#aj-date").value, heure = $("#aj-heure").value;
+    if (!t) { toast("Écris ou dicte quelque chose."); return; }
+    var titre = t.charAt(0).toUpperCase() + t.slice(1);
+    if (sorte === "tache") D.taches.push({ id: id(), titre: titre.slice(0, 140), cat: "Perso", date: date, heure: heure, prio: false, fait: false });
+    else if (sorte === "rdv") { if (!date) { toast("Choisis la date du rendez-vous."); return; } D.rdv.push({ id: id(), titre: titre.slice(0, 100), date: date, heure: heure, duree: "60", lieu: "", cat: "Perso", rappel: "30", notes: "" }); }
+    else if (sorte === "course") t.split(/,| et | puis |\n/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) { D.courses.push({ id: id(), t: x.charAt(0).toUpperCase() + x.slice(1), fait: false }); });
+    else D.notes.push({ id: id(), t: titre, d: horodate() });
+    sauver(); fermerFenetre(); if (!modifie) rafraichir();
+    toast({ tache: "Tâche ajoutée.", rdv: "Rendez-vous ajouté.", course: "Ajouté aux courses.", note: "Note gardée." }[sorte]);
+  }
+  function horodate() { var d = new Date(); return iso(d) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); }
+
+  // ---------- Recherche ----------
+  function sansAccent(t) { t = String(t == null ? "" : t).toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae"); return t.normalize ? t.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : t; }
+  function chercher(q) {
+    var mots = sansAccent(q).split(/\s+/).filter(Boolean), r = [], ferme = verrouille();
+    if (!mots.length) return r;
+    function voir(type, titre, sous, texte, act, params) { var z = sansAccent(titre + " " + sous + " " + texte); if (mots.every(function (m) { return z.indexOf(m) >= 0; })) r.push({ type: type, titre: titre, sous: sous, act: act, params: params }); }
+    D.taches.forEach(function (t) { voir("Tâche", t.titre, t.cat + (t.date ? " · " + dateCourte(t.date) : "") + (t.fait ? " · faite" : ""), "", "editer-tache", { id: t.id }); });
+    D.rdv.forEach(function (x) { voir("Rendez-vous", x.titre, dateCourte(x.date) + (x.heure ? " · " + x.heure : ""), x.lieu + " " + x.notes, "aller", { page: "rdvEdit", id: x.id }); });
+    D.notes.forEach(function (n) { voir("Note", titreNote(n), dateCourte(n.d.slice(0, 10)), n.t, "aller", { page: "noteEdit", id: n.id }); });
+    D.projets.forEach(function (x) { voir("Projet", x.titre, x.cat || "", [x.notes, x.etape, x.lien].join(" "), "aller", { page: "projetEdit", id: x.id }); });
+    if (!ferme) {
+      D.equipe.forEach(function (p) { voir("Équipe", p.nom, p.role || "", (p.notes || []).map(function (n) { return n.t; }).concat((p.promesses || []).map(function (n) { return n.t; })).concat(D.notesGuides.filter(function (n) { return n.personne === p.id; }).map(function (n) { return n.t; })).join(" "), "aller", { page: "personne", id: p.id }); });
+      D.cr.forEach(function (c) { voir("Compte rendu", c.titre, dateCourte(c.date), [c.presents, c.texte, c.decisions].concat((c.actions || []).map(function (a) { return a.t + " " + a.qui; })).join(" "), "aller", { page: "crEdit", id: c.id }); });
+    }
+    D.courses.forEach(function (c) { voir("Course", c.t, c.fait ? "déjà pris" : "à prendre", "", "aller", { page: "courses" }); });
+    D.papiers.forEach(function (x) { voir("Papier", x.titre, "Échéance " + dateCourte(x.echeance), "", "editer-papier", { id: x.id }); });
+    D.dates.forEach(function (x) { voir("Date", x.titre, dateCourte(prochaineDate(x.date)), "", "editer-date", { id: x.id }); });
+    EXT.cherche.forEach(function (f) { f(voir); });
+    toutesFiches().forEach(function (x) { voir("Psychologie", x.f.titre, x.c.titre, [x.f.resume, x.f.exemple].concat((x.f.sections || []).map(function (z) { return z.titre + " " + z.texte; })).concat(x.f.aRetenir || []).join(" "), "aller", { page: "fiche", cat: x.c.id, fiche: x.f.id }); });
+    (MAN.guides || []).forEach(function (g) { voir("Guide", g.titre, g.sousTitre || "", (g.etapes || []).map(function (e) { return e.titre + " " + e.texte; }).join(" "), "aller", { page: "guide", id: g.id }); });
+    return r;
+  }
+  function resultats(q) {
+    if (!String(q || "").trim()) return '<p class="vide">Écris un ou plusieurs mots.</p>';
+    var r = chercher(q), h = verrouille() ? '<p class="doux petit">L\'équipe et les comptes rendus ne sont pas fouillés : la partie Manager est fermée.</p>' : "";
+    if (!r.length) return h + '<p class="vide">Rien trouvé.</p>';
+    h += '<p class="doux petit">' + r.length + " résultat" + (r.length > 1 ? "s" : "") + (r.length > 60 ? " (les 60 premiers)" : "") + '</p><div class="liste">' + r.slice(0, 60).map(function (x) { return '<button class="ligne" data-act="' + x.act + '"' + attrs(x.params) + '><div class="corps"><b>' + esc(x.titre) + '</b><span class="doux petit">' + esc(x.sous) + '</span></div><span class="etiquette neutre">' + esc(x.type) + '</span></button>'; }).join("") + '</div>';
+    return h;
+  }
+  PAGES.rechercher = function (p) {
+    var h = entete("Toute l'appli", "Rechercher", {});
+    h += '<label class="champ">Ce que tu cherches<input type="search" id="rech" value="' + esc(p.q || "") + '" placeholder="Ex. : assurance" autocomplete="off"></label><div id="rech-res" class="section">' + resultats(p.q) + '</div>';
+    return h;
+  };
+
+  // ---------- Point du dimanche ----------
+  function lundiDe(j) { var d = dateDe(j); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return iso(d); }
+  function listeSimple(l, vide) { return '<div class="liste">' + (l.length ? l.map(function (x) { return '<div class="ligne"><div class="corps"><b>' + esc(x[0]) + '</b>' + (x[1] ? '<span class="doux petit">' + esc(x[1]) + '</span>' : "") + '</div></div>'; }).join("") : '<div class="vide">' + vide + '</div>') + '</div>'; }
+  PAGES.bilan = function () {
+    var auj = aujourdhui(), lundi = lundiDe(auj), ferme = verrouille();
+    var faites = D.taches.filter(function (t) { return t.fait && t.faitLe >= lundi; }).map(function (t) { return [t.titre, dateLongue(t.faitLe)]; });
+    D.projets.forEach(function (x) { if (x.statut === "fait" && x.fini >= lundi) faites.push([x.titre, "Projet terminé"]); });
+    var retard = D.taches.filter(function (t) { return !t.fait && t.date && t.date < auj; }).map(function (t) { return [t.titre, "Prévu le " + dateCourte(t.date)]; });
+    D.papiers.forEach(function (x) { if (x.echeance && x.echeance < auj) retard.push([x.titre, "Échéance du " + dateCourte(x.echeance)]); });
+    var promesses = [];
+    if (!ferme) D.equipe.forEach(function (p) { (p.promesses || []).forEach(function (q) { if (!q.fait) promesses.push([q.t, "Promis à " + p.nom + (q.d ? " le " + dateCourte(q.d) : "")]); }); var e = entretienDu(p); if (e && e < auj) retard.push(["Entretien : " + p.nom, "À faire depuis le " + dateCourte(e)]); });
+    var avances = D.projets.filter(function (x) { return x.statut !== "fait" && x.maj >= lundi; }).map(function (x) { return [x.titre, x.etape ? "Prochaine étape : " + x.etape : ""]; });
+    var h = entete("Point du dimanche", "Ma semaine", { lire: true, sous: "Depuis " + dateLongue(lundi) + "." });
+    h += '<section class="section"><h2>Fait (' + faites.length + ')</h2>' + listeSimple(faites, "Rien de coché cette semaine.") + '</section>';
+    h += '<section class="section"><h2>En retard (' + retard.length + ')</h2>' + listeSimple(retard, "Rien en retard.") + '</section>';
+    h += '<section class="section"><h2>Promesses à tenir</h2>' + (ferme ? '<p class="doux">Cachées tant que la partie Manager est fermée.</p><button class="bouton second" data-act="aller" data-page="manager">Ouvrir avec mon code</button>' : listeSimple(promesses, "Aucune promesse en attente.")) + '</section>';
+    h += '<section class="section"><h2>Projets avancés</h2>' + listeSimple(avances, "Aucun cette semaine. Un petit pas suffit.") + '</section>';
+    var ouvertes = D.taches.filter(function (t) { return !t.fait; }).sort(function (a, b) { return (b.prio ? 1 : 0) - (a.prio ? 1 : 0) || String(a.date || "9").localeCompare(String(b.date || "9")); });
+    var suggestions = D.projets.filter(function (x) { return x.statut !== "fait" && x.etape && !(x.etapeTache && trouver(D.taches, x.etapeTache)); });
+    h += '<section class="section"><h2>Mes 3 priorités pour la suite</h2><p class="doux">Coche jusqu\'à 3 choses, ou écris-en une nouvelle. Elles iront dans « Mes 3 priorités ».</p><form class="form" data-form="bilan">';
+    if (ouvertes.length || suggestions.length) h += '<div class="liste">' + ouvertes.slice(0, 30).map(function (t) { return '<label class="ligne"><input type="checkbox" class="coche" name="p" value="' + t.id + '"' + (t.prio ? " checked" : "") + '><div class="corps"><b>' + esc(t.titre) + '</b>' + (t.date ? '<span class="doux petit">' + dateCourte(t.date) + '</span>' : "") + '</div></label>'; }).join("") + suggestions.slice(0, 10).map(function (x) { return '<label class="ligne"><input type="checkbox" class="coche" name="p" value="projet:' + x.id + '"><div class="corps"><b>' + esc(x.etape) + '</b><span class="doux petit">Étape de « ' + esc(x.titre) + ' »</span></div></label>'; }).join("") + '</div>';
+    h += '<label class="champ">Autre chose<input name="neuf" maxlength="140" placeholder="Nouvelle priorité"></label><button class="bouton plein" type="submit">Garder ces priorités</button></form></section>';
+    return h;
+  };
+  function garderPriorites(f) {
+    var choix = $$('input[name="p"]:checked', f).map(function (c) { return c.value; }), neuf = f.neuf.value.trim();
+    if (choix.length + (neuf ? 1 : 0) > 3) { toast("3 priorités maximum : décoche-en une."); return; }
+    if (!choix.length && !neuf) { toast("Choisis au moins une priorité."); return; }
+    D.taches.forEach(function (t) { if (!t.fait) t.prio = false; });
+    choix.forEach(function (v) {
+      if (v.indexOf("projet:") === 0) { var x = trouver(D.projets, v.slice(7)); if (x) tacheDepuisProjet(x).prio = true; }
+      else { var t = trouver(D.taches, v); if (t) t.prio = true; }
+    });
+    if (neuf) D.taches.push({ id: id(), titre: neuf, cat: "Perso", date: "", prio: true, fait: false });
+    sauver(); toast("Priorités gardées."); aller("accueil");
+  }
+  function tacheDepuisProjet(x) {
+    var t = x.etapeTache && trouver(D.taches, x.etapeTache); if (t && !t.fait) return t;
+    t = { id: id(), titre: x.etape, cat: x.cat === "Famille" || x.cat === "Travail" ? x.cat : "Perso", date: x.etapeDate || "", prio: false, fait: false, projet: x.id };
+    D.taches.push(t); x.etapeTache = t.id; x.maj = aujourdhui(); return t;
+  }
 
   // ---------- Manager ----------
   PAGES.manager = function () {
@@ -319,7 +649,7 @@
     h += '<section class="section"><div class="section-tete"><h2>Mon équipe</h2><button class="retour" data-act="ajouter-personne">' + I.plus + 'Ajouter</button></div><div class="liste">';
     if (!D.equipe.length) h += '<div class="vide">Ajoute les personnes de ton équipe (un prénom ou un repère suffit) pour suivre leur moral, tes promesses et les entretiens.</div>';
     D.equipe.forEach(function (p) {
-      var info = p.etat === "baisse" ? '<span class="etiquette alerte">Moral en baisse</span>' : p.prochain && joursAvant(p.prochain) >= 0 ? '<span class="doux petit">Entretien ' + dateCourte(p.prochain) + '</span>' : (p.promesses || []).some(function (x) { return !x.fait; }) ? '<span class="doux petit">Promesse à tenir</span>' : "";
+      var du = entretienDu(p); var info = du && du < aujourdhui() ? '<span class="etiquette alerte">Entretien en retard</span>' : p.etat === "baisse" ? '<span class="etiquette alerte">Moral en baisse</span>' : p.prochain && joursAvant(p.prochain) >= 0 ? '<span class="doux petit">Entretien ' + dateCourte(p.prochain) + '</span>' : (p.promesses || []).some(function (x) { return !x.fait; }) ? '<span class="doux petit">Promesse à tenir</span>' : "";
       h += '<button class="ligne" data-act="aller" data-page="personne" data-id="' + p.id + '"><span class="rond" style="flex-shrink:0;color:var(--accent);background:var(--bord)">' + esc((p.nom || "?").charAt(0).toUpperCase()) + '</span><div class="corps"><b>' + esc(p.nom) + '</b>' + (p.role ? '<span class="doux petit">' + esc(p.role) + '</span>' : "") + '</div>' + info + '</button>';
     });
     h += '</div></section>';
@@ -335,7 +665,9 @@
   PAGES.personne = function (p) {
     var x = trouver(D.equipe, p.id); if (!x) return PAGES.manager();
     var h = entete("Mon équipe", x.nom, { sous: x.role ? esc(x.role) : "" });
-    h += '<form class="carte form" data-form="personne" data-id="' + x.id + '"><div class="ligne-champs"><label class="champ">Nom ou repère<input name="nom" value="' + esc(x.nom) + '" required maxlength="60"></label><label class="champ">Poste<input name="role" value="' + esc(x.role || "") + '" maxlength="60"></label></div><div class="ligne-champs"><label class="champ">Moral<select name="etat">' + Object.keys(ETATS).map(function (k) { return '<option value="' + k + '"' + (x.etat === k ? " selected" : "") + '>' + ETATS[k] + '</option>'; }).join("") + '</select></label><label class="champ">Prochain entretien<input type="date" name="prochain" value="' + esc(x.prochain || "") + '"></label></div><button class="bouton" type="submit">Enregistrer</button></form>';
+    h += '<form class="carte form" data-form="personne" data-id="' + x.id + '"><div class="ligne-champs"><label class="champ">Nom ou repère<input name="nom" value="' + esc(x.nom) + '" required maxlength="60"></label><label class="champ">Poste<input name="role" value="' + esc(x.role || "") + '" maxlength="60"></label></div><div class="ligne-champs"><label class="champ">Moral<select name="etat">' + Object.keys(ETATS).map(function (k) { return '<option value="' + k + '"' + (x.etat === k ? " selected" : "") + '>' + ETATS[k] + '</option>'; }).join("") + '</select></label><label class="champ">Prochain entretien<input type="date" name="prochain" value="' + esc(x.prochain || "") + '"></label></div><label class="champ">Rythme des entretiens<select name="rythme">' + RYTHMES.map(function (o) { return '<option value="' + o[0] + '"' + ((x.rythme || "") === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select></label><button class="bouton" type="submit">Enregistrer</button></form>';
+    var du = entretienDu(x);
+    h += '<div class="carte"><p class="doux">' + (x.dernier ? "Dernier entretien : " + dateLongue(x.dernier) + "." : "Aucun entretien noté.") + (du ? du < aujourdhui() ? ' <b style="color:var(--alerte)">En retard depuis le ' + dateCourte(du) + ".</b>" : " À faire avant le " + dateCourte(du) + "." : "") + '</p><button class="bouton second" data-act="entretien-fait" data-id="' + x.id + '">Entretien fait aujourd\'hui</button></div>';
     h += '<div class="boutons"><button class="bouton second" data-act="aller" data-page="guide" data-id="entretien" data-personne="' + x.id + '">Préparer l\'entretien</button>' + (x.etat === "baisse" ? '<button class="bouton second" data-act="aller" data-page="guide" data-id="remotiver" data-personne="' + x.id + '">Le remotiver</button>' : "") + '</div>';
     h += '<section class="section"><h2>Mes promesses</h2><div class="liste">';
     (x.promesses || []).forEach(function (q, i) { h += '<label class="ligne"><input type="checkbox" class="coche" data-act="promesse" data-id="' + x.id + '" data-i="' + i + '"' + (q.fait ? " checked" : "") + '><div class="corps"><b style="' + (q.fait ? "text-decoration:line-through;color:var(--doux)" : "") + '">' + esc(q.t) + '</b></div><button class="rond" data-act="promesse-suppr" data-id="' + x.id + '" data-i="' + i + '" aria-label="Supprimer la promesse">' + I.poubelle + '</button></label>'; });
@@ -481,14 +813,15 @@
     return h;
   };
   function carteProjet(x) {
-    return '<button class="carte" style="text-align:left;color:inherit;font:inherit" data-act="aller" data-page="projetEdit" data-id="' + x.id + '"><div class="section-tete" style="flex-wrap:nowrap"><h3 style="font-size:17px">' + (x.essentiel ? '<span class="etoile" style="display:inline-block;width:18px;vertical-align:-2px">' + I.etoile + '</span> ' : "") + esc(x.titre) + '</h3>' + etiquetteCat(x.cat || "Perso") + '</div><div class="grille3 petit doux"><span>Durée<br><b style="color:var(--texte);font-size:13px">' + esc(x.duree || "À compléter") + '</b></span><span>Coût<br><b style="color:var(--texte);font-size:13px">' + esc(x.cout ? (isNaN(num(x.cout)) || !/\d/.test(x.cout) ? x.cout : euros(num(x.cout))) : "À compléter") + '</b></span><span>Âge limite<br><b style="color:var(--texte);font-size:13px">' + esc(x.ageLimite ? x.ageLimite + (/\d$/.test(x.ageLimite) ? " ans" : "") : "Aucun") + '</b></span></div>' + (x.statut === "fait" && x.fini ? '<span class="doux petit">Fait le ' + dateCourte(x.fini) + '</span>' : "") + '</button>';
+    return '<button class="carte" style="text-align:left;color:inherit;font:inherit" data-act="aller" data-page="projetEdit" data-id="' + x.id + '"><div class="section-tete" style="flex-wrap:nowrap"><h3 style="font-size:17px">' + (x.essentiel ? '<span class="etoile" style="display:inline-block;width:18px;vertical-align:-2px">' + I.etoile + '</span> ' : "") + esc(x.titre) + '</h3>' + etiquetteCat(x.cat || "Perso") + '</div><div class="grille3 petit doux"><span>Durée<br><b style="color:var(--texte);font-size:13px">' + esc(x.duree || "À compléter") + '</b></span><span>Coût<br><b style="color:var(--texte);font-size:13px">' + esc(x.cout ? (isNaN(num(x.cout)) || !/\d/.test(x.cout) ? x.cout : euros(num(x.cout))) : "À compléter") + '</b></span><span>Âge limite<br><b style="color:var(--texte);font-size:13px">' + esc(x.ageLimite ? x.ageLimite + (/\d$/.test(x.ageLimite) ? " ans" : "") : "Aucun") + '</b></span></div>' + (x.statut === "fait" && x.fini ? '<span class="doux petit">Fait le ' + dateCourte(x.fini) + '</span>' : "") + (x.statut !== "fait" && x.etape ? '<span class="doux"><b style="color:var(--texte)">Prochaine étape :</b> ' + esc(x.etape) + (x.etapeDate ? " · " + dateCourte(x.etapeDate) : "") + (etapeFaite(x) ? " (faite)" : "") + '</span>' : "") + '</button>' + (x.statut !== "fait" && x.etape && !etapeFaite(x) ? '<button class="bouton discret" data-act="projet-tache" data-id="' + x.id + '">En faire une tâche</button>' : "");
   }
   PAGES.projetEdit = function (p) {
     var x = p.id ? trouver(D.projets, p.id) : null;
     var v = x || { titre: p.titre || "", cat: p.cat || "Famille", duree: "", cout: "", ageLimite: "", lien: "", notes: p.desc || "", essentiel: false, statut: p.statut || "afaire", etapes: [] };
     var h = entete("Mes projets", x ? x.titre : "Nouveau projet", {});
-    h += '<form class="form" data-form="projet" data-id="' + (x ? x.id : "") + '"><label class="champ">Projet<input name="titre" value="' + esc(v.titre) + '" required maxlength="120"></label><div class="ligne-champs"><label class="champ">Catégorie<select name="cat">' + CATS_PROJETS.map(function (c) { return '<option' + (v.cat === c ? " selected" : "") + '>' + c + '</option>'; }).join("") + '</select></label><label class="champ">Où j\'en suis<select name="statut"><option value="afaire"' + (v.statut !== "fait" ? " selected" : "") + '>À faire</option><option value="fait"' + (v.statut === "fait" ? " selected" : "") + '>Déjà fait</option></select></label></div><div class="ligne-champs"><label class="champ">Temps nécessaire<input name="duree" value="' + esc(v.duree) + '" maxlength="40" placeholder="Ex. : 2 semaines"></label><label class="champ">Coût (€)<input name="cout" value="' + esc(v.cout) + '" maxlength="30" inputmode="decimal" placeholder="Ex. : 1500"></label></div><div class="ligne-champs"><label class="champ">Jusqu\'à quel âge<input name="ageLimite" value="' + esc(v.ageLimite) + '" maxlength="20" inputmode="numeric" placeholder="Vide = aucun"></label><label class="champ">Lien utile<input name="lien" inputmode="url" value="' + esc(v.lien) + '" maxlength="400" placeholder="https://…"></label></div><label class="champ">Notes, étapes, idées<textarea name="notes">' + esc(v.notes) + '</textarea></label><label class="bascule"><input type="checkbox" name="essentiel"' + (v.essentiel ? " checked" : "") + '>Essentiel : je ne veux surtout pas le manquer</label><button class="bouton plein" type="submit">' + I.sauve + 'Enregistrer</button></form>';
+    h += '<form class="form" data-form="projet" data-id="' + (x ? x.id : "") + '"><label class="champ">Projet<input name="titre" value="' + esc(v.titre) + '" required maxlength="120"></label><div class="ligne-champs"><label class="champ">Catégorie<select name="cat">' + CATS_PROJETS.map(function (c) { return '<option' + (v.cat === c ? " selected" : "") + '>' + c + '</option>'; }).join("") + '</select></label><label class="champ">Où j\'en suis<select name="statut"><option value="afaire"' + (v.statut !== "fait" ? " selected" : "") + '>À faire</option><option value="fait"' + (v.statut === "fait" ? " selected" : "") + '>Déjà fait</option></select></label></div><div class="ligne-champs"><label class="champ">Temps nécessaire<input name="duree" value="' + esc(v.duree) + '" maxlength="40" placeholder="Ex. : 2 semaines"></label><label class="champ">Coût (€)<input name="cout" value="' + esc(v.cout) + '" maxlength="30" inputmode="decimal" placeholder="Ex. : 1500"></label></div><div class="ligne-champs"><label class="champ">Jusqu\'à quel âge<input name="ageLimite" value="' + esc(v.ageLimite) + '" maxlength="20" inputmode="numeric" placeholder="Vide = aucun"></label><label class="champ">Lien utile<input name="lien" inputmode="url" value="' + esc(v.lien) + '" maxlength="400" placeholder="https://…"></label></div><div class="ligne-champs"><label class="champ">Prochaine étape<input name="etape" value="' + esc(v.etape || "") + '" maxlength="140" placeholder="Le petit pas suivant"></label><label class="champ">Pour le<input type="date" name="etapeDate" value="' + esc(v.etapeDate || "") + '"></label></div>' + (x && x.etape && etapeFaite(x) ? '<p class="doux petit">Cette étape est faite : écris la suivante.</p>' : "") + '<label class="champ">Notes, étapes, idées<textarea name="notes">' + esc(v.notes) + '</textarea></label><label class="bascule"><input type="checkbox" name="essentiel"' + (v.essentiel ? " checked" : "") + '>Essentiel : je ne veux surtout pas le manquer</label><button class="bouton plein" type="submit">' + I.sauve + 'Enregistrer</button></form>';
     if (x && x.lien) h += '<button class="bouton second" data-act="ouvrir" data-url="' + esc(x.lien) + '">' + I.lien + 'Ouvrir le lien</button>';
+    if (x && x.etape && x.statut !== "fait" && !etapeFaite(x)) h += '<button class="bouton second" data-act="projet-tache" data-id="' + x.id + '">En faire une tâche</button>';
     if (x) h += '<div class="boutons">' + (x.statut !== "fait" ? '<button class="bouton second" data-act="projet-fait" data-id="' + x.id + '">C\'est fait !</button>' : "") + '<button class="bouton danger" data-act="suppr" data-liste="projets" data-id="' + x.id + '" data-retour="1">' + I.poubelle + 'Supprimer</button></div>';
     return h;
   };
@@ -515,7 +848,7 @@
     var h = entete("Foyer", "Courses", {});
     h += '<form class="boutons" data-form="course"><input name="t" placeholder="Ajouter un article" required maxlength="80" style="flex:1 1 160px"><button class="bouton" type="submit" style="flex:0 0 auto">Ajouter</button></form><button class="bouton discret" data-act="dicter-course">' + I.micro + 'Dicter la liste (« pain, lait, œufs »)</button>';
     var l = D.courses.slice().sort(function (a, b) { return (a.fait ? 1 : 0) - (b.fait ? 1 : 0); });
-    h += '<div class="liste">' + (l.length ? l.map(function (x) { return '<label class="ligne"><input type="checkbox" class="coche" data-act="course" data-id="' + x.id + '"' + (x.fait ? " checked" : "") + '><div class="corps"><b style="' + (x.fait ? "text-decoration:line-through;color:var(--doux)" : "") + '">' + esc(x.t) + '</b></div></label>'; }).join("") : '<div class="vide">Liste vide.</div>') + '</div>';
+    h += '<div class="liste">' + (l.length ? l.map(function (x) { return '<label class="ligne"><input type="checkbox" class="coche" data-act="course" data-id="' + x.id + '"' + (x.fait ? " checked" : "") + '><div class="corps"><b style="' + (x.fait ? "text-decoration:line-through;color:var(--doux)" : "") + '">' + esc(x.t) + '</b></div><button class="rond" type="button" data-act="course-suppr" data-id="' + x.id + '" aria-label="Supprimer l\'article">' + I.poubelle + '</button></label>'; }).join("") : '<div class="vide">Liste vide.</div>') + '</div>';
     if (D.courses.some(function (x) { return x.fait; })) h += '<button class="bouton danger" data-act="courses-vider">Retirer les articles pris</button>';
     if (D.courses.length) h += '<button class="bouton discret" data-act="partager-courses">Partager la liste</button>';
     h += '<section class="section"><h2>Faire livrer ou préparer les courses</h2><div class="grille2">' + DRIVES.map(function (x) { return '<button class="tuile" data-act="drive" data-url="' + esc(x[1]) + '" style="min-height:60px"><b>' + esc(x[0]) + '</b><span>Drive ou livraison</span></button>'; }).join("") + '</div><p class="doux petit">Astuce : « Partager la liste » puis colle-la dans la recherche du site.</p></section>';
@@ -548,7 +881,7 @@
     var dep = l.filter(function (x) { return x.type === "dep"; }).reduce(function (s, x) { return s + num(x.montant); }, 0);
     var d = dateDe(mois + "-01");
     var h = entete("Foyer", "Budget", {});
-    h += '<div class="mois-nav"><button class="rond" data-act="budget-mois" data-v="-1" aria-label="Mois précédent">' + I.retour + '</button><b>' + MOIS[d.getMonth()] + " " + d.getFullYear() + '</b><button class="rond" data-act="budget-mois" data-v="1" aria-label="Mois suivant" style="transform:scaleX(-1)">' + I.retour + '</button></div>';
+    h += '<div class="mois-nav"><button class="rond" data-act="budget-mois" data-v="-1" aria-label="Mois précédent">‹</button><b>' + MOIS[d.getMonth()] + " " + d.getFullYear() + '</b><button class="rond" data-act="budget-mois" data-v="1" aria-label="Mois suivant">›</button></div>';
     h += '<div class="grille3"><div class="chiffre"><b style="color:var(--ok);font-size:20px">' + euros(rev) + '</b><span>Entrées</span></div><div class="chiffre"><b style="color:var(--alerte);font-size:20px">' + euros(dep) + '</b><span>Dépenses</span></div><div class="chiffre"><b style="font-size:20px">' + euros(rev - dep) + '</b><span>Reste</span></div></div>';
     h += '<form class="carte form" data-form="budget" data-mois="' + mois + '"><div class="ligne-champs"><label class="champ">Libellé<input name="libelle" required maxlength="60" placeholder="Ex. : courses"></label><label class="champ">Montant (€)<input name="montant" required inputmode="decimal" maxlength="12"></label></div><div class="segments"><label style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px"><input type="radio" name="type" value="dep" checked style="width:20px;min-height:0">Dépense</label><label style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px"><input type="radio" name="type" value="rev" style="width:20px;min-height:0">Entrée</label></div><button class="bouton" type="submit">' + I.plus + 'Ajouter</button></form>';
     h += '<div class="liste">' + (l.length ? l.map(function (x) { return '<div class="ligne"><div class="corps"><b>' + esc(x.libelle) + '</b></div><b style="color:' + (x.type === "rev" ? "var(--ok)" : "var(--alerte)") + '">' + (x.type === "rev" ? "+" : "−") + euros(x.montant) + '</b><button class="rond" data-act="suppr" data-liste="budget" data-id="' + x.id + '" aria-label="Supprimer">' + I.poubelle + '</button></div>'; }).join("") : '<div class="vide">Aucune ligne ce mois-ci.</div>') + '</div>';
@@ -556,12 +889,17 @@
     return h;
   };
   PAGES.activites = function (p) {
-    var age = p.age != null ? +p.age : -1, lieu = p.lieu || "";
+    var enf = p.enfant ? trouver(D.enfants, p.enfant) : null;
+    var age = enf ? Math.min(18, ageDe(enf)) : p.age != null ? +p.age : -1, lieu = p.lieu || "";
     var l = ACT.filter(function (a) { return (age < 0 || (a.ageMin <= age && a.ageMax >= age)) && (!lieu || a.lieu === lieu); });
     var h = entete("Foyer", "Activités avec les enfants", { sous: "Choisis l'âge de l'enfant pour voir ce qui lui va." });
+    if (D.enfants.length) h += '<div class="boutons">' + D.enfants.map(function (e, i) { return '<button class="bouton ' + (enf === e ? "" : "discret") + '" data-act="enfant-filtre" data-id="' + e.id + '" aria-pressed="' + (enf === e) + '">' + esc(e.surnom || "Enfant " + (i + 1)) + ' · ' + ageTexte(ageDe(e)) + '</button>'; }).join("") + '</div>';
     h += '<div class="ligne-champs"><label class="champ">Âge<select data-act="act-age"><option value="-1">Tous les âges</option>' + Array.apply(null, Array(19)).map(function (_, i) { return '<option value="' + i + '"' + (age === i ? " selected" : "") + '>' + (i === 0 ? "Moins d'un an" : i + " an" + (i > 1 ? "s" : "")) + '</option>'; }).join("") + '</select></label><label class="champ">Où<select data-act="act-lieu"><option value="">Partout</option><option' + (lieu === "Maison" ? " selected" : "") + '>Maison</option><option' + (lieu === "Dehors" ? " selected" : "") + '>Dehors</option></select></label></div>';
     if (!l.length) h += '<p class="vide">Aucune activité pour ce choix.</p>';
     l.forEach(function (a) { h += '<div class="carte"><div class="section-tete" style="flex-wrap:nowrap"><h3 style="font-size:17px">' + esc(a.titre) + '</h3><span class="etiquette neutre">' + esc(a.lieu) + '</span></div><p class="doux">' + esc(a.description) + '</p><div class="grille3 petit doux"><span>Âge<br><b style="color:var(--texte)">' + a.ageMin + "–" + a.ageMax + ' ans</b></span><span>Durée<br><b style="color:var(--texte)">' + esc(a.duree) + '</b></span><span>Coût<br><b style="color:var(--texte)">' + esc(a.cout) + '</b></span></div><button class="bouton discret" data-act="activite-tache" data-titre="' + esc(a.titre) + '">' + I.plus + 'L\'ajouter à mes tâches</button></div>'; });
+    h += '<section class="section"><h2>Repères enfants</h2><p class="doux">Seulement un surnom (facultatif) et l\'année de naissance, gardés sur ce téléphone.</p>';
+    if (D.enfants.length) h += '<div class="liste">' + D.enfants.map(function (e, i) { return '<div class="ligne"><div class="corps"><b>' + esc(e.surnom || "Enfant " + (i + 1)) + '</b><span class="doux petit">Né en ' + e.annee + '</span></div><button class="rond" data-act="suppr" data-liste="enfants" data-id="' + e.id + '" aria-label="Supprimer">' + I.poubelle + '</button></div>'; }).join("") + '</div>';
+    h += '<form class="carte form" data-form="enfant"><div class="ligne-champs"><label class="champ">Surnom<input name="surnom" maxlength="30" placeholder="Facultatif"></label><label class="champ">Année de naissance<input name="annee" inputmode="numeric" maxlength="4" required></label></div><button class="bouton second" type="submit">Ajouter ce repère</button></form></section>';
     return h;
   };
   PAGES.papiers = function () {
@@ -583,7 +921,7 @@
   // ---------- Outils ----------
   PAGES.outils = function () {
     var h = entete("Boîte à outils", "Outils", {});
-    h += '<div class="grille2">' + tuile("calendrier", "calendrier", "Calendrier", "Rendez-vous avec rappels") + tuile("traducteur", "traduire", "Traducteur", "Fichiers et photos, 59 langues") + tuile("voyages", "avion", "Voyages", "Itinéraire, budget, tarifs") + tuile("reglages", "reglages", "Réglages", "Voix, thème, sauvegarde, mises à jour") + '</div>';
+    h += '<div class="grille2">' + tuile("calendrier", "calendrier", "Calendrier", "Rendez-vous avec rappels") + tuile("traducteur", "traduire", "Traducteur", "Fichiers et photos, 59 langues") + tuile("voyages", "avion", "Voyages", "Itinéraire, budget, tarifs") + tuile("notes", "note", "Mes notes", "Écrire et retrouver") + tuile("rechercher", "traduire", "Rechercher", "Dans toute l'appli") + tuile("bilan", "liste", "Point du dimanche", "Ta semaine et la suivante") + tuile("reglages", "reglages", "Réglages", "Voix, thème, sauvegarde, mises à jour") + '</div>';
     return h;
   };
 
@@ -592,26 +930,27 @@
     var choisi = p.jour || aujourdhui();
     var base = dateDe((p.mois || choisi.slice(0, 7)) + "-01");
     var h = entete("Organisation", "Calendrier", {});
-    h += '<div class="mois-nav"><button class="rond" data-act="cal-mois" data-v="-1" aria-label="Mois précédent">' + I.retour + '</button><b>' + MOIS[base.getMonth()] + " " + base.getFullYear() + '</b><button class="rond" data-act="cal-mois" data-v="1" aria-label="Mois suivant" style="transform:scaleX(-1)">' + I.retour + '</button></div>';
+    h += '<div class="mois-nav"><button class="rond" data-act="cal-mois" data-v="-1" aria-label="Mois précédent">‹</button><b>' + MOIS[base.getMonth()] + " " + base.getFullYear() + '</b><button class="rond" data-act="cal-mois" data-v="1" aria-label="Mois suivant">›</button></div>';
     h += '<div class="cal-grille">' + ["L", "M", "M", "J", "V", "S", "D"].map(function (j) { return '<div class="jsem">' + j + '</div>'; }).join("");
     var debut = new Date(base); debut.setDate(1 - ((base.getDay() + 6) % 7));
-    var marques = {}; D.rdv.forEach(function (r) { marques[r.date] = 1; });
+    function marque(j) { return D.rdv.some(function (r) { return tombe(r, j); }) || EXT.jour.some(function (f) { return f(j).length > 0; }); }
     for (var i = 0; i < 42; i++) {
       var d = new Date(debut); d.setDate(debut.getDate() + i); var s = iso(d);
       if (i >= 35 && d.getMonth() !== base.getMonth()) break;
-      h += '<button data-act="cal-jour" data-v="' + s + '" class="' + (d.getMonth() !== base.getMonth() ? "hors " : "") + (s === aujourdhui() ? "aujourdhui " : "") + (s === choisi ? "choisi" : "") + '" aria-label="' + dateLongue(d) + '">' + d.getDate() + (marques[s] ? '<span class="point"></span>' : "") + '</button>';
+      h += '<button data-act="cal-jour" data-v="' + s + '" class="' + (d.getMonth() !== base.getMonth() ? "hors " : "") + (s === aujourdhui() ? "aujourdhui " : "") + (s === choisi ? "choisi" : "") + '" aria-label="' + dateLongue(d) + '">' + d.getDate() + (marque(s) ? '<span class="point"></span>' : "") + '</button>';
     }
     h += '</div><section class="section"><div class="section-tete"><h2 style="text-transform:none;font-size:20px">' + dateLongue(choisi) + '</h2><button class="retour" data-act="aller" data-page="rdvEdit" data-date="' + choisi + '">' + I.plus + 'Ajouter</button></div><div class="liste">';
     var l = rdvDuJour(choisi);
     if (!l.length) h += '<div class="vide">Rien de prévu ce jour-là.</div>';
-    l.forEach(function (r) { h += (r.appli ? '<button class="ligne" data-act="aller" data-page="rdvEdit" data-id="' + r.id + '">' : '<div class="ligne">') + '<span class="heure">' + esc(r.heure || "Jour") + '</span><div class="corps"><b>' + esc(r.titre) + '</b><span class="doux petit">' + esc([r.cat === "Téléphone" ? "Agenda du téléphone" : r.cat, r.lieu].filter(Boolean).join(" · ")) + '</span></div>' + (r.appli ? '</button>' : '</div>'); });
+    l.forEach(function (r) { h += ligneAgenda(r, esc([r.cat === "Téléphone" ? "Agenda du téléphone" : r.cat, r.lieu, r.rep ? nomRep(r.rep) : ""].filter(Boolean).join(" · "))); });
     return h + '</div></section>';
   };
   PAGES.rdvEdit = function (p) {
     var r = p.id ? trouver(D.rdv, p.id) : null;
     var v = r || { titre: "", date: p.date || aujourdhui(), heure: "", duree: "60", lieu: "", cat: "Travail", rappel: "30", notes: "" };
     var h = entete("Calendrier", r ? r.titre : "Nouveau rendez-vous", {});
-    h += '<form class="form" data-form="rdv" data-id="' + (r ? r.id : "") + '"><label class="champ">Quoi<input name="titre" value="' + esc(v.titre) + '" required maxlength="100"></label><div class="ligne-champs"><label class="champ">Date<input type="date" name="date" value="' + esc(v.date) + '" required></label><label class="champ">Heure<input type="time" name="heure" value="' + esc(v.heure) + '"></label></div><div class="ligne-champs"><label class="champ">Durée<select name="duree">' + [["15", "15 min"], ["30", "30 min"], ["60", "1 h"], ["90", "1 h 30"], ["120", "2 h"], ["240", "Demi-journée"], ["480", "Journée"]].map(function (o) { return '<option value="' + o[0] + '"' + (String(v.duree) === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select></label><label class="champ">Catégorie<select name="cat">' + ["Travail", "Famille", "Perso"].map(function (c) { return '<option' + (v.cat === c ? " selected" : "") + '>' + c + '</option>'; }).join("") + '</select></label></div><label class="champ">Lieu<input name="lieu" value="' + esc(v.lieu) + '" maxlength="120"></label><label class="champ">Rappel<select name="rappel">' + [["", "Aucun"], ["0", "À l'heure"], ["15", "15 min avant"], ["30", "30 min avant"], ["60", "1 h avant"], ["1440", "La veille"]].map(function (o) { return '<option value="' + o[0] + '"' + (String(v.rappel) === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select></label><label class="champ">Notes<textarea name="notes" rows="3">' + esc(v.notes || "") + '</textarea></label><label class="bascule"><input type="checkbox" name="tel">Ajouter aussi à l\'agenda du téléphone</label><button class="bouton plein" type="submit">' + I.sauve + 'Enregistrer</button></form>';
+    if (!r && p.heure) v.heure = p.heure;
+    h += '<form class="form" data-form="rdv" data-id="' + (r ? r.id : "") + '"><label class="champ">Quoi<input name="titre" value="' + esc(v.titre) + '" required maxlength="100"></label><div class="ligne-champs"><label class="champ">Date<input type="date" name="date" value="' + esc(v.date) + '" required></label><label class="champ">Heure<input type="time" name="heure" value="' + esc(v.heure) + '"></label></div><div class="ligne-champs"><label class="champ">Durée<select name="duree">' + [["15", "15 min"], ["30", "30 min"], ["60", "1 h"], ["90", "1 h 30"], ["120", "2 h"], ["240", "Demi-journée"], ["480", "Journée"]].map(function (o) { return '<option value="' + o[0] + '"' + (String(v.duree) === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select></label><label class="champ">Catégorie<select name="cat">' + ["Travail", "Famille", "Perso"].map(function (c) { return '<option' + (v.cat === c ? " selected" : "") + '>' + c + '</option>'; }).join("") + '</select></label></div><label class="champ">Répéter<select name="rep">' + optionsRep(v.rep) + '</select></label>' + (v.rep ? '<p class="doux petit">Modifier ou supprimer touche toute la série.</p>' : "") + '<label class="champ">Lieu<input name="lieu" value="' + esc(v.lieu) + '" maxlength="120"></label><label class="champ">Rappel<select name="rappel">' + [["", "Aucun"], ["0", "À l'heure"], ["15", "15 min avant"], ["30", "30 min avant"], ["60", "1 h avant"], ["1440", "La veille"]].map(function (o) { return '<option value="' + o[0] + '"' + (String(v.rappel) === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select></label><label class="champ">Notes<textarea name="notes" rows="3">' + esc(v.notes || "") + '</textarea></label><label class="bascule"><input type="checkbox" name="tel">Ajouter aussi à l\'agenda du téléphone (la première date seulement)</label><button class="bouton plein" type="submit">' + I.sauve + 'Enregistrer</button></form>';
     if (r) h += '<button class="bouton danger" data-act="suppr" data-liste="rdv" data-id="' + r.id + '" data-retour="1">' + I.poubelle + 'Supprimer</button>';
     return h;
   };
@@ -782,42 +1121,8 @@
   }
 
   // ---------- Voyages ----------
-  PAGES.voyages = function () {
-    var h = entete("Outils", "Voyages", { sous: "Prépare l'itinéraire, le budget, les bagages, et compare les tarifs sur les sites officiels." });
-    h += '<button class="bouton plein" data-act="voyage-nouveau">' + I.plus + 'Préparer un voyage</button>';
-    var l = D.voyages.slice().sort(function (a, b) { return String(a.depart || "9").localeCompare(String(b.depart || "9")); });
-    h += '<div class="liste">' + (l.length ? l.map(function (v) { return '<button class="ligne" data-act="aller" data-page="voyage" data-id="' + v.id + '"><div class="corps"><b>' + esc(v.destination || "Voyage sans nom") + '</b><span class="doux petit">' + (v.depart ? dateCourte(v.depart) : "Dates à choisir") + (v.retour ? " → " + dateCourte(v.retour) : "") + ' · budget ' + euros(totalVoyage(v)) + '</span></div></button>'; }).join("") : '<div class="vide">Aucun voyage en préparation.</div>') + '</div>';
-    return h;
-  };
+  // Les pages du voyage (liste, réservations, comparaison, budget, bagages) sont dans voyage.js
   function totalVoyage(v) { var b = v.budget || {}; return ["transport", "logement", "repas", "activites", "autres"].reduce(function (s, k) { return s + num(b[k]); }, 0); }
-  PAGES.voyage = function (p) {
-    var v = trouver(D.voyages, p.id); if (!v) return PAGES.voyages();
-    var b = v.budget || {};
-    var h = entete("Voyages", v.destination || "Nouveau voyage", {});
-    h += '<form class="form" data-form="voyage" data-id="' + v.id + '"><div class="ligne-champs"><label class="champ">Départ de<input name="origine" value="' + esc(v.origine || "") + '" maxlength="80" placeholder="Ville de départ"></label><label class="champ">Destination<input name="destination" value="' + esc(v.destination || "") + '" maxlength="80" required></label></div><div class="ligne-champs"><label class="champ">Aller<input type="date" name="depart" value="' + esc(v.depart || "") + '"></label><label class="champ">Retour<input type="date" name="retour" value="' + esc(v.retour || "") + '"></label></div><div class="ligne-champs"><label class="champ">Adultes<input name="adultes" inputmode="numeric" value="' + esc(v.adultes || "2") + '" maxlength="2"></label><label class="champ">Enfants<input name="enfants" inputmode="numeric" value="' + esc(v.enfants || "0") + '" maxlength="2"></label></div>';
-    h += '<div class="carte form"><h3>Budget prévu</h3><div class="ligne-champs">' + [["transport", "Transport"], ["logement", "Logement"], ["repas", "Repas"], ["activites", "Activités"], ["autres", "Autres"]].map(function (k) { return '<label class="champ">' + k[1] + ' (€)<input name="b_' + k[0] + '" inputmode="decimal" value="' + esc(b[k[0]] || "") + '" maxlength="10"></label>'; }).join("") + '</div><p><b>Total : <span id="v-total">' + euros(totalVoyage(v)) + '</span></b></p></div>';
-    h += '<label class="champ">Notes (réservations, adresses…)<textarea name="notes">' + esc(v.notes || "") + '</textarea></label><button class="bouton plein" type="submit">' + I.sauve + 'Enregistrer</button></form>';
-    h += '<section class="section"><h2>Voir les tarifs</h2><p class="doux">Les prix changent tout le temps : ces liens ouvrent la recherche directement sur les sites, avec ta destination et tes dates.</p><div class="liste">' + liensTarifs(v).map(function (l) { return '<button class="ligne lien-tarif" data-act="ouvrir" data-url="' + esc(l[2]) + '"><div class="corps"><b>' + esc(l[0]) + '</b><span class="doux petit">' + esc(l[1]) + '</span></div><span style="width:20px;color:var(--accent)">' + I.lien + '</span></button>'; }).join("") + '</div></section>';
-    h += '<section class="section"><h2>Coût en voiture</h2><div class="carte form"><div class="ligne-champs"><label class="champ">Distance aller (km)<input id="vc-km" inputmode="decimal" value="' + esc(v.km || "") + '"></label><label class="champ">Consommation (L/100 km)<input id="vc-conso" inputmode="decimal" value="' + esc(v.conso || "6.5") + '"></label></div><div class="ligne-champs"><label class="champ">Prix du litre (€)<input id="vc-prix" inputmode="decimal" value="' + esc(v.prixL || "") + '"></label><label class="champ">Péages aller (€)<input id="vc-peage" inputmode="decimal" value="' + esc(v.peage || "") + '"></label></div><label class="bascule"><input type="checkbox" id="vc-ar"' + (v.ar === false ? "" : " checked") + '>Aller et retour</label><p><b>Coût estimé : <span id="vc-total">—</span></b></p><button class="bouton second" data-act="vc-reporter" data-id="' + v.id + '">Mettre ce montant dans « Transport »</button></div></section>';
-    h += '<section class="section"><h2>Bagages</h2>' + BAGAGES.map(function (c) { return '<div class="carte"><h3>' + esc(c.categorie) + '</h3>' + c.objets.map(function (o) { var k = c.categorie + "/" + o; return '<label class="bascule" style="padding:6px 0"><input type="checkbox" data-act="bagage" data-id="' + v.id + '" data-k="' + esc(k) + '"' + ((v.bagages || {})[k] ? " checked" : "") + '>' + esc(o) + '</label>'; }).join("") + '</div>'; }).join("") + '</section>';
-    h += '<button class="bouton danger" data-act="suppr" data-liste="voyages" data-id="' + v.id + '" data-retour="1">' + I.poubelle + 'Supprimer ce voyage</button>';
-    return h;
-  };
-  function liensTarifs(v) {
-    var o = encodeURIComponent(v.origine || ""), d = encodeURIComponent(v.destination || ""), a = v.depart || "", r = v.retour || "", ad = num(v.adultes) || 1, en = num(v.enfants) || 0;
-    var q = encodeURIComponent("Vols " + (v.origine ? "de " + v.origine + " " : "") + "à " + (v.destination || "") + (a ? " le " + a : "") + (r ? " retour le " + r : ""));
-    return [
-      ["Avion — Google Vols", "Comparateur de prix des vols", "https://www.google.com/travel/flights?hl=fr&q=" + q],
-      ["Avion — Skyscanner", "Autre comparateur de vols", "https://www.skyscanner.fr/"],
-      ["Train — SNCF Connect", "Billets de train en France et en Europe", "https://www.sncf-connect.com/"],
-      ["Covoiturage — BlaBlaCar", "Trajets partagés et bus", "https://www.blablacar.fr/search?fn=" + o + "&tn=" + d + (a ? "&db=" + a : "") + "&seats=" + (ad + en)],
-      ["Hôtels — Booking", "Hébergements et prix par nuit", "https://www.booking.com/searchresults.fr.html?ss=" + d + (a ? "&checkin=" + a : "") + (r ? "&checkout=" + r : "") + "&group_adults=" + ad + "&group_children=" + en],
-      ["Locations — Airbnb", "Logements chez l'habitant", "https://www.airbnb.fr/s/" + d + "/homes?adults=" + ad + "&children=" + en + (a ? "&checkin=" + a : "") + (r ? "&checkout=" + r : "")],
-      ["Itinéraire et péages — ViaMichelin", "Distance, temps, coût des péages", "https://www.viamichelin.fr/"],
-      ["Prix des carburants (site de l'État)", "Stations les moins chères", "https://www.prix-carburants.gouv.fr/"],
-      ["Conseils aux voyageurs (ministère)", "Sécurité, formalités par pays", "https://www.diplomatie.gouv.fr/fr/conseils-aux-voyageurs/"]
-    ];
-  }
   function calculVoiture() {
     var km = num(($("#vc-km") || {}).value), c = num(($("#vc-conso") || {}).value), px = num(($("#vc-prix") || {}).value), pe = num(($("#vc-peage") || {}).value), ar = ($("#vc-ar") || {}).checked;
     var t = (km * c / 100 * px + pe) * (ar ? 2 : 1); var e = $("#vc-total"); if (e) e.textContent = km ? euros(Math.round(t * 100) / 100) : "—"; return t;
@@ -830,6 +1135,9 @@
     h += '<form class="carte form" data-form="prenom"><label class="champ">Ton prénom (affiché sur l\'accueil, reste sur le téléphone)<input name="prenom" value="' + esc(D.prenom) + '" maxlength="30" placeholder="À compléter"></label><button class="bouton discret" type="submit">Enregistrer</button></form>';
     h += '<div class="carte"><h3>Voix</h3><p class="doux">Voix actuelle : ' + esc(nomVoix(r.voix)) + ' · ' + (r.genre === "fille" ? "voix de fille" : "voix de garçon") + '</p><button class="bouton second" data-act="aller" data-page="voix">' + I.ecouter + 'Choisir la voix</button><label class="bascule"><input type="checkbox" data-act="annonce"' + (r.annonce ? " checked" : "") + '>Résumé de la journée à voix haute à l\'ouverture</label></div>';
     h += '<div class="carte"><h3>Personnalisation</h3><div class="segments">' + [["laiton", "Anthracite"], ["acier", "Bleu acier"], ["clair", "Clair"]].map(function (t) { return '<button data-act="theme" data-v="' + t[0] + '" class="' + (r.theme === t[0] ? "actif" : "") + '">' + t[1] + '</button>'; }).join("") + '</div></div>';
+    h += '<div class="carte"><h3>Taille du texte</h3><div class="segments">' + [["normale", "Normale"], ["grande", "Grande"], ["tgrande", "Très grande"]].map(function (t) { return '<button data-act="taille" data-v="' + t[0] + '" class="' + (r.taille === t[0] ? "actif" : "") + '">' + t[1] + '</button>'; }).join("") + '</div></div>';
+    h += '<div class="carte"><h3>Point du dimanche</h3><label class="bascule"><input type="checkbox" data-act="dimanche"' + (r.dimanche ? " checked" : "") + '>Me le rappeler le dimanche à 18 h</label></div>';
+    h += '<div class="carte"><h3>Code de la partie Manager</h3><p class="doux">' + (codeActif() ? "Un code à 6 chiffres protège la partie Manager. Il est redemandé après 5 minutes sans l\'utiliser et à chaque réouverture de l\'appli." : "Facultatif : un code à 6 chiffres pour ouvrir la partie Manager.") + '</p><p class="doux petit">Ni question secrète ni moyen de secours : un code oublié ne se retrouve pas. Il cache les pages, il ne chiffre pas les données.</p><div class="boutons">' + (codeActif() ? '<button class="bouton second" data-act="code-fenetre" data-v="changer">Changer le code</button><button class="bouton danger" data-act="code-fenetre" data-v="enlever">Enlever le code</button>' : '<button class="bouton second" data-act="code-fenetre" data-v="activer">Activer un code</button>') + '</div></div>';
     h += '<div class="carte"><h3>Mises à jour</h3><p class="doux">Version installée : ' + esc(N && N.version ? N.version() : "aperçu") + '</p><button class="bouton second" data-act="maj-verifier">' + I.maj + 'Vérifier maintenant</button></div>';
     h += encartAmelio();
     h += '<div class="carte"><h3>Sauvegarde</h3><p class="doux">Toutes tes données restent sur ce téléphone. Une copie automatique est faite chaque jour dans l\'appli. Pour changer de téléphone, enregistre aussi une copie en fichier.</p><p class="doux petit">Dernière copie en fichier : ' + (D.derniereExport ? dateLongue(D.derniereExport) + " (il y a " + (-joursAvant(D.derniereExport)) + " jour" + (-joursAvant(D.derniereExport) > 1 ? "s" : "") + ")" : "jamais") + '</p><div class="boutons"><button class="bouton second" data-act="sauvegarder">' + I.sauve + 'Enregistrer mes données</button><label class="bouton discret" style="position:relative;overflow:hidden">Restaurer une copie<input type="file" id="restaurer" accept=".json,application/json,text/plain,*/*" class="fichier-sur" aria-label="Restaurer une copie"></label></div></div>';
@@ -888,6 +1196,37 @@
     if (b.tagName === "SELECT") return;
     switch (a) {
       case "retour": retour(); break;
+      case "annuler": annuler(); break;
+      case "ajout-vite": ouvrirAjout(); break;
+      case "aj-sorte": { $("#fenetre").setAttribute("data-sorte", d.v); $$("#aj-sortes button").forEach(function (x) { var on = x === b; x.className = "bouton" + (on ? "" : " discret"); x.setAttribute("aria-pressed", on); }); $("#aj-quand").hidden = d.v === "course" || d.v === "note"; break; }
+      case "aj-dicter": dicterPour(function (t) { var z = $("#aj-texte"); if (z) z.value = (z.value ? z.value + " " : "") + t; }); break;
+      case "aj-ok": validerAjout(); break;
+      case "tout-suivre": courant.p.tout = !courant.p.tout; rafraichir(); break;
+      case "course-suppr": e.preventDefault(); retirer(D.courses, d.id); sauver(); rafraichir(); break;
+      case "enfant-filtre": courant.p.enfant = courant.p.enfant === d.id ? "" : d.id; delete courant.p.age; rafraichir(); break;
+      case "entretien-fait": { var pe = trouver(D.equipe, d.id); if (!pe) break; pe.dernier = aujourdhui(); if (pe.prochain && pe.prochain <= aujourdhui()) pe.prochain = ""; sauver(); rafraichir(); toast("Entretien noté."); break; }
+      case "projet-tache": { var pt = trouver(D.projets, d.id); if (!pt || !pt.etape) break; var deja = pt.etapeTache && trouver(D.taches, pt.etapeTache); if (deja && !deja.fait) { toast("Cette étape est déjà dans tes tâches."); break; } tacheDepuisProjet(pt); sauver(); toast("Ajoutée à tes tâches."); if (!modifie) rafraichir(); break; }
+      case "taille": D.reglages.taille = d.v; appliquerTheme(); sauver(); rafraichir(); break;
+      case "dimanche": D.reglages.dimanche = b.checked; sauver(); break;
+      case "code-fenetre": {
+        var mode = d.v;
+        ouvrirFenetre({ activer: "Activer un code", changer: "Changer le code", enlever: "Enlever le code" }[mode], (mode === "activer" ? '<p><b>Attention : il n\'y a ni question secrète ni moyen de secours.</b> Si tu oublies ce code, la partie Manager restera fermée et ses notes seront perdues.</p>' : champCode("ancien", "Code actuel")) + (mode !== "enlever" ? champCode("nouveau", "Nouveau code à 6 chiffres") + champCode("encore", "Le même, une seconde fois") : ""), '<button class="bouton discret" data-act="fermer">Annuler</button><button class="bouton" data-act="code-ok" data-v="' + mode + '">' + (mode === "enlever" ? "Enlever" : "J\'ai compris, valider") + '</button>');
+        break;
+      }
+      case "code-ok": {
+        var md = d.v, nv = md === "enlever" ? "" : $("#code-nouveau").value;
+        if (md !== "enlever" && !/^\d{6}$/.test(nv)) { toast("Le code doit faire 6 chiffres."); break; }
+        if (md !== "enlever" && nv !== $("#code-encore").value) { toast("Les deux codes sont différents."); break; }
+        (md === "activer" ? Promise.resolve(true) : verifierCode($("#code-ancien").value)).then(function (ok) {
+          if (!ok) return;
+          if (md === "enlever") { D.code = null; sauver(); fermerFenetre(); rafraichir(); toast("Code enlevé."); return; }
+          var sel = hexa(crypto.getRandomValues(new Uint8Array(16)));
+          return condense(nv, sel).then(function (h) { D.code = { s: sel, h: h }; ouvertLe = 0; sauver(); fermerFenetre(); rafraichir(); toast("Code enregistré."); });
+        }).catch(function () { toast("Le code n'est pas disponible sur ce téléphone."); });
+        break;
+      }
+      case "export-code": { var ce = $("#code-export").value; verifierCode(ce).then(function (ok) { if (ok) { ouvertLe = Date.now(); fermerFenetre(); exporter(D); } }).catch(function () { toast("Vérification impossible."); }); break; }
+      case "export-sans": { var copie = JSON.parse(JSON.stringify(D)); copie.equipe = []; copie.cr = []; copie.notesGuides = []; delete copie.entreprise; copie.code = null; fermerFenetre(); exporter(copie); break; }
       case "aller": { var p = {}; for (var k in d) if (k !== "act" && k !== "page") p[k] = d[k]; aller(d.page, p); break; }
       case "fermer": fermerFenetre(); apresConfirmation = null; break;
       case "quitter-sans-enregistrer": { var ac = apresConfirmation; apresConfirmation = null; modifie = false; fermerFenetre(); if (ac) ac(); break; }
@@ -901,7 +1240,7 @@
         if (!envoye) { D.signalements.push({ d: aujourdhui(), page: pg, t: tx }); sauver(); toast("Merci. L'adresse de signalement n'est pas encore définie : ton message est gardé."); }
         fermerFenetre(); break;
       }
-      case "cocher-tache": { var t = trouver(D.taches, d.id); if (t) { t.fait = b.checked; t.faitLe = b.checked ? aujourdhui() : ""; sauver(); setTimeout(rafraichir, 150); } break; }
+      case "cocher-tache": { var t = trouver(D.taches, d.id); if (t) { cocher(t, b.checked); sauver(); setTimeout(rafraichir, 150); } break; }
       case "prio-tache": { var t2 = trouver(D.taches, d.id); if (!t2) break; if (!t2.prio && nbPrio() >= 3) { toast("3 priorités maximum : l'essentiel d'abord. Retire-en une avant."); break; } t2.prio = !t2.prio; sauver(); rafraichir(); break; }
       case "filtre-taches": courant.p.filtre = d.v; rafraichir(); break;
       case "filtre-projets": courant.p.filtre = d.v; rafraichir(); break;
@@ -911,15 +1250,15 @@
       case "dicter-course": dicterPour(function (t) { t.split(/,| et | puis /).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) { D.courses.push({ id: id(), t: x.charAt(0).toUpperCase() + x.slice(1), fait: false }); }); sauver(); rafraichir(); }); break;
       case "suppr": {
         var liste = D[d.liste]; var el = trouver(liste, d.id); if (!el) break;
-        var nomEl = el.titre || el.nom || el.libelle || el.destination || "cet élément";
-        ouvrirFenetre("Supprimer ?", '<p>Supprimer « ' + esc(nomEl) + ' » ? Ce n\'est pas réversible.</p>', '<button class="bouton discret" data-act="fermer">Annuler</button><button class="bouton danger" data-act="suppr-ok" data-liste="' + d.liste + '" data-id="' + d.id + '" data-retour="' + (d.retour || "") + '">Supprimer</button>');
+        var nomEl = el.titre || el.nom || el.libelle || el.destination || el.surnom || (d.liste === "notes" ? titreNote(el) : "") || "cet élément";
+        ouvrirFenetre("Supprimer ?", '<p>Supprimer « ' + esc(nomEl) + ' » ? ' + (d.liste === "rdv" && el.rep ? "Toute la série sera supprimée. " : "") + 'Tu auras 5 secondes pour annuler.</p>', '<button class="bouton discret" data-act="fermer">Annuler</button><button class="bouton danger" data-act="suppr-ok" data-liste="' + d.liste + '" data-id="' + d.id + '" data-retour="' + (d.retour || "") + '">Supprimer</button>');
         break;
       }
       case "suppr-ok": retirer(D[d.liste], d.id); sauver(); fermerFenetre(); if (d.retour) retour(); else rafraichir(); break;
       case "ajouter-personne":
         ouvrirFenetre("Nouvelle personne", '<label class="champ">Prénom ou repère<input id="np-nom" maxlength="60" placeholder="Ex. : Collaborateur A"></label><label class="champ">Poste<input id="np-role" maxlength="60"></label>', '<button class="bouton discret" data-act="fermer">Annuler</button><button class="bouton" data-act="personne-ok">Ajouter</button>');
         setTimeout(function () { var x = $("#np-nom"); if (x) x.focus(); }, 50); break;
-      case "personne-ok": { var nm = $("#np-nom").value.trim(); if (!nm) { toast("Indique un nom ou un repère."); break; } var np = { id: id(), nom: nm, role: $("#np-role").value.trim(), etat: "bien", prochain: "", notes: [], promesses: [] }; D.equipe.push(np); sauver(); fermerFenetre(); aller("personne", { id: np.id }); break; }
+      case "personne-ok": { var nm = $("#np-nom").value.trim(); if (!nm) { toast("Indique un nom ou un repère."); break; } var np = { id: id(), nom: nm, role: $("#np-role").value.trim(), etat: "bien", prochain: "", rythme: "", notes: [], promesses: [] }; D.equipe.push(np); sauver(); fermerFenetre(); aller("personne", { id: np.id }); break; }
       case "promesse": { var px = trouver(D.equipe, d.id); px.promesses[+d.i].fait = b.checked; sauver(); setTimeout(rafraichir, 150); break; }
       case "cr-action": { var c = trouver(D.cr, d.id); if (c) { enregistrerCR(b.closest("form"), true); c.actions[+d.i].fait = b.checked; sauver(); setTimeout(rafraichir, 150); } else { brouillonCR().actions[+d.i].fait = b.checked; } break; }
       case "cr-ajout-action": {
@@ -939,8 +1278,8 @@
       case "courses-vider": D.courses = D.courses.filter(function (x) { return !x.fait; }); sauver(); rafraichir(); break;
       case "partager-courses": { var tc = D.courses.filter(function (x) { return !x.fait; }).map(function (x) { return "- " + x.t; }).join("\n"); if (N) N.partagerTexte("Liste de courses", tc); else copier(tc); break; }
       case "editer-tache": { var te = trouver(D.taches, d.id); if (!te) break;
-        ouvrirFenetre("Modifier la tâche", '<label class="champ">Tâche<input id="te-titre" maxlength="140" value="' + esc(te.titre) + '"></label><label class="champ">Catégorie<select id="te-cat">' + ["Travail", "Famille", "Perso"].map(function (c) { return '<option' + (te.cat === c ? " selected" : "") + '>' + c + '</option>'; }).join("") + '</select></label><div class="ligne-champs"><label class="champ">Pour le<input type="date" id="te-date" value="' + esc(te.date || "") + '"></label><label class="champ">Heure<input type="time" id="te-heure" value="' + esc(te.heure || "") + '"></label></div>', '<button class="bouton discret" data-act="fermer">Annuler</button><button class="bouton" data-act="tache-ok" data-id="' + te.id + '">Enregistrer</button>'); break; }
-      case "tache-ok": { var tk = trouver(D.taches, d.id); var tt2 = $("#te-titre").value.trim(); if (!tt2) { toast("La tâche ne peut pas être vide."); break; } tk.titre = tt2; tk.cat = $("#te-cat").value; tk.date = $("#te-date").value; tk.heure = $("#te-heure").value; sauver(); fermerFenetre(); rafraichir(); toast("Tâche modifiée."); break; }
+        ouvrirFenetre("Modifier la tâche", '<label class="champ">Tâche<input id="te-titre" maxlength="140" value="' + esc(te.titre) + '"></label><label class="champ">Catégorie<select id="te-cat">' + ["Travail", "Famille", "Perso"].map(function (c) { return '<option' + (te.cat === c ? " selected" : "") + '>' + c + '</option>'; }).join("") + '</select></label><div class="ligne-champs"><label class="champ">Pour le<input type="date" id="te-date" value="' + esc(te.date || "") + '"></label><label class="champ">Heure<input type="time" id="te-heure" value="' + esc(te.heure || "") + '"></label></div><label class="champ">Répéter<select id="te-rep">' + optionsRep(te.rep) + '</select></label>', '<button class="bouton discret" data-act="fermer">Annuler</button><button class="bouton" data-act="tache-ok" data-id="' + te.id + '">Enregistrer</button>'); break; }
+      case "tache-ok": { var tk = trouver(D.taches, d.id); var tt2 = $("#te-titre").value.trim(); if (!tt2) { toast("La tâche ne peut pas être vide."); break; } tk.titre = tt2; tk.cat = $("#te-cat").value; var rp = $("#te-rep").value, nd = $("#te-date").value; if (rp && !nd) nd = aujourdhui(); if (rp !== (tk.rep || "") || nd !== tk.date) tk.debut = nd; tk.rep = rp; tk.date = nd; tk.heure = $("#te-heure").value; sauver(); fermerFenetre(); rafraichir(); toast("Tâche modifiée."); break; }
       case "editer-papier": case "editer-date": { var estP = a === "editer-papier", lp = estP ? D.papiers : D.dates, xp = trouver(lp, d.id); if (!xp) break;
         ouvrirFenetre(estP ? "Modifier l'échéance" : "Modifier la date", '<label class="champ">' + (estP ? "Papier ou contrat" : "Quoi") + '<input id="pe-titre" maxlength="80" value="' + esc(xp.titre) + '"></label><label class="champ">' + (estP ? "Échéance" : "Date") + '<input type="date" id="pe-date" value="' + esc(estP ? xp.echeance : xp.date) + '"></label>', '<button class="bouton discret" data-act="fermer">Annuler</button><button class="bouton" data-act="papier-ok" data-liste="' + (estP ? "papiers" : "dates") + '" data-id="' + xp.id + '">Enregistrer</button>'); break; }
       case "papier-ok": { var xq = trouver(D[d.liste], d.id), tq = $("#pe-titre").value.trim(), dq = $("#pe-date").value; if (!tq || !dq) { toast("Remplis le nom et la date."); break; } xq.titre = tq; if (d.liste === "papiers") xq.echeance = dq; else xq.date = dq; sauver(); fermerFenetre(); rafraichir(); toast("Modifié."); break; }
@@ -971,7 +1310,6 @@
       case "tr-appli": { var tx2 = ($("#tr-texte") || {}).value || TR.texte; if (!tx2.trim()) { toast("Choisis un fichier ou écris un texte d'abord."); break; } if (N && N.traduireAvecAppli) N.traduireAvecAppli(tx2); else window.open("https://translate.google.com/?sl=auto&tl=fr&op=translate&text=" + encodeURIComponent(tx2.slice(0, 4500))); break; }
       case "partager-trad": { var tr = trouver(D.traductions, d.id); if (N) N.partagerTexte(tr.titre, tr.texte); else copier(tr.texte); break; }
       case "voyage-nouveau": { var vy = { id: id(), destination: "", origine: "", adultes: "2", enfants: "0", budget: {}, bagages: {} }; D.voyages.push(vy); sauver(); aller("voyage", { id: vy.id }); break; }
-      case "vc-reporter": { var vv = trouver(D.voyages, d.id); var tot = Math.round(calculVoiture() * 100) / 100; enregistrerVoyage($('[data-form="voyage"]')); vv.budget.transport = String(tot); sauver(); rafraichir(); toast("Transport : " + euros(tot)); break; }
       case "bagage": { var vb = trouver(D.voyages, d.id); vb.bagages = vb.bagages || {}; vb.bagages[d.k] = b.checked; sauver(); break; }
       case "annonce": D.reglages.annonce = b.checked; sauver(); break;
       case "theme": D.reglages.theme = d.v; appliquerTheme(); sauver(); rafraichir(); break;
@@ -983,9 +1321,16 @@
       case "maj-verifier": majAuto = false; if (N && N.chercherMaj) { toast("Recherche de mise à jour…"); N.chercherMaj(); } else toast("Les mises à jour se font dans l'appli Android."); break;
       case "maj-installer": { var mb = $("#maj-barre"); if (mb) mb.hidden = false; var mm = $("#maj-message"); if (mm) mm.textContent = "Chargement…"; if (N) N.installerMaj(); break; }
       case "reglages-appli": if (N && N.ouvrirReglagesAppli) N.ouvrirReglagesAppli(); break;
-      case "sauvegarder": { App._export = true; var js = JSON.stringify({ application: "Super Papa", date: aujourdhui(), donnees: D }); if (N && N.enregistrerFichier) N.enregistrerFichier("super-papa-sauvegarde-" + aujourdhui() + ".json", js, "application/json"); else telecharger("super-papa-sauvegarde.json", js); break; }
+      case "sauvegarder":
+        if (verrouille()) ouvrirFenetre("Code demandé", '<p>La sauvegarde complète contient tes notes d\'équipe.</p>' + champCode("export", "Code à 6 chiffres"), '<button class="bouton discret" data-act="export-sans">Sans la partie Manager</button><button class="bouton" data-act="export-code">Sauvegarde complète</button>');
+        else exporter(D);
+        break;
     }
   });
+  function exporter(donnees) {
+    App._export = true; var js = JSON.stringify({ application: "Super Papa", date: aujourdhui(), donnees: donnees });
+    if (N && N.enregistrerFichier) N.enregistrerFichier("super-papa-sauvegarde-" + aujourdhui() + ".json", js, "application/json"); else telecharger("super-papa-sauvegarde.json", js);
+  }
   document.addEventListener("change", function (e) {
     var t = e.target, a = t.getAttribute("data-act");
     if (t.id === "tr-fichier" && t.files[0]) { lireFichier(t.files[0]); return; }
@@ -994,14 +1339,15 @@
     if (t.id === "tr-cible") TR.cible = t.value;
     if (a === "tri-projets") { courant.p.tri = t.value; rafraichir(); }
     if (a === "cat-idees") { courant.p.cat = t.value; rafraichir(); }
-    if (a === "act-age") { courant.p.age = t.value; rafraichir(); }
+    if (a === "act-age") { courant.p.age = t.value; delete courant.p.enfant; rafraichir(); }
     if (a === "act-lieu") { courant.p.lieu = t.value; rafraichir(); }
   });
   document.addEventListener("input", function (e) {
     var t = e.target;
     var fo = t.closest && t.closest("form[data-form]");
-    if (fo && /^(personne|note-personne|note-guide|cr|projet|rdv|voyage|repas|prenom)$/.test(fo.getAttribute("data-form"))) modifie = true;
+    if (fo && /^(personne|note-personne|note-guide|cr|projet|rdv|voyage|voyage-budget|repas|prenom|note|bilan|reservation)$/.test(fo.getAttribute("data-form"))) modifie = true;
     if (t.id === "tr-texte") TR.texte = t.value;
+    if (t.id === "rech") { courant.p.q = t.value; $("#rech-res").innerHTML = resultats(t.value); }
     if (/^vc-/.test(t.id)) calculVoiture();
     if (/^b_/.test(t.name || "")) { var f = t.form, s = 0; ["transport", "logement", "repas", "activites", "autres"].forEach(function (k) { s += num(f["b_" + k].value); }); var e2 = $("#v-total"); if (e2) e2.textContent = euros(s); }
   });
@@ -1012,10 +1358,11 @@
     switch (type) {
       case "tache": {
         var prio = f.prio.checked; if (prio && nbPrio() >= 3) { toast("Déjà 3 priorités : la tâche est ajoutée sans étoile."); prio = false; }
-        D.taches.push({ id: id(), titre: f.titre.value.trim(), cat: f.cat.value, date: f.date.value, heure: f.heure.value, prio: prio, fait: false }); sauver(); toast("Tâche ajoutée."); rafraichir(); break;
+        var rp = f.rep.value, dt = f.date.value || (rp ? aujourdhui() : "");
+        D.taches.push({ id: id(), titre: f.titre.value.trim(), cat: f.cat.value, date: dt, debut: dt, heure: f.heure.value, prio: prio, fait: false, rep: rp }); sauver(); toast("Tâche ajoutée."); rafraichir(); break;
       }
-      case "personne": { var p = trouver(D.equipe, d.id); p.nom = f.nom.value.trim(); p.role = f.role.value.trim(); p.etat = f.etat.value; p.prochain = f.prochain.value; sauver(); toast("Enregistré."); rafraichir(); break; }
-      case "promesse": { var p2 = trouver(D.equipe, d.id); p2.promesses = p2.promesses || []; p2.promesses.push({ t: f.t.value.trim(), fait: false }); sauver(); rafraichir(); break; }
+      case "personne": { var p = trouver(D.equipe, d.id); p.nom = f.nom.value.trim(); p.role = f.role.value.trim(); p.etat = f.etat.value; p.prochain = f.prochain.value; if ((p.rythme || "") !== f.rythme.value) { p.rythme = f.rythme.value; p.depuis = aujourdhui(); } sauver(); toast("Enregistré."); rafraichir(); break; }
+      case "promesse": { var p2 = trouver(D.equipe, d.id); p2.promesses = p2.promesses || []; p2.promesses.push({ t: f.t.value.trim(), fait: false, d: aujourdhui() }); sauver(); rafraichir(); break; }
       case "note-personne": { var p3 = trouver(D.equipe, d.id); p3.notes = p3.notes || []; p3.notes.push({ d: aujourdhui(), t: f.t.value.trim() }); sauver(); toast("Note ajoutée."); rafraichir(); break; }
       case "note-guide": { var g = MAN.guides.filter(function (x) { return x.id === d.guide; })[0]; D.notesGuides.push({ id: id(), guide: d.guide, guideTitre: g ? g.titre : "", personne: d.personne || "", d: aujourdhui(), t: f.t.value.trim() }); sauver(); toast("Notes enregistrées."); rafraichir(); break; }
       case "cr": enregistrerCR(f, false); sauver(); toast("Compte rendu enregistré."); retour(); break;
@@ -1024,7 +1371,9 @@
       case "projet": {
         var x = d.id ? trouver(D.projets, d.id) : null; var nouveau = !x;
         if (!x) { x = { id: id() }; D.projets.push(x); }
-        ["titre", "cat", "duree", "cout", "ageLimite", "lien", "notes", "statut"].forEach(function (k) { x[k] = f[k].value.trim(); });
+        if ((x.etape || "") !== f.etape.value.trim() || (x.notes || "") !== f.notes.value.trim() || x.statut !== f.statut.value) x.maj = aujourdhui();
+        if ((x.etape || "") !== f.etape.value.trim()) delete x.etapeTache;
+        ["titre", "cat", "duree", "cout", "ageLimite", "lien", "notes", "statut", "etape", "etapeDate"].forEach(function (k) { x[k] = f[k].value.trim(); });
         x.essentiel = f.essentiel.checked; if (x.statut === "fait" && !x.fini) x.fini = aujourdhui();
         sauver(); toast(nouveau ? "Projet ajouté." : "Projet enregistré."); retour(); if (courant.page === "projets") { courant.p.filtre = x.statut === "fait" ? "faits" : x.essentiel ? "essentiel" : "afaire"; rafraichir(); } break;
       }
@@ -1035,7 +1384,7 @@
       case "date": D.dates.push({ id: id(), titre: f.titre.value.trim(), date: f.date.value }); sauver(); toast("Date ajoutée."); rafraichir(); break;
       case "rdv": {
         var r = d.id ? trouver(D.rdv, d.id) : null; if (!r) { r = { id: id() }; D.rdv.push(r); }
-        ["titre", "date", "heure", "duree", "lieu", "cat", "rappel", "notes"].forEach(function (k) { r[k] = f[k].value.trim(); });
+        ["titre", "date", "heure", "duree", "lieu", "cat", "rappel", "notes", "rep"].forEach(function (k) { r[k] = f[k].value.trim(); });
         sauver(); cacheTel = {};
         if (f.tel.checked && N && N.ajouterAgendaTelephone) {
           var hh = (r.heure || "09:00").split(":"); var deb = dateDe(r.date); deb.setHours(+hh[0], +hh[1], 0, 0);
@@ -1043,17 +1392,13 @@
         }
         toast("Rendez-vous enregistré."); retour(); break;
       }
-      case "voyage": enregistrerVoyage(f); sauver(); toast("Voyage enregistré."); rafraichir(); break;
+      case "deverrou": deverrouiller(f); break;
+      case "note": { var t0 = f.t.value.trim(); if (!t0) { toast("La note est vide."); break; } var nt = d.id ? trouver(D.notes, d.id) : null; if (!nt) { nt = { id: id(), d: horodate() }; D.notes.push(nt); } nt.t = t0; sauver(); toast("Note enregistrée."); retour(); break; }
+      case "bilan": garderPriorites(f); break;
+      case "enfant": { var an = num(f.annee.value), cet = new Date().getFullYear(); if (!(an >= cet - 40 && an <= cet)) { toast("Écris une année de naissance, par exemple " + (cet - 6) + "."); break; } D.enfants.push({ id: id(), surnom: f.surnom.value.trim(), annee: an }); sauver(); rafraichir(); break; }
       case "prenom": D.prenom = f.prenom.value.trim(); sauver(); toast("Enregistré."); break;
     }
   });
-  function enregistrerVoyage(f) {
-    var v = trouver(D.voyages, f.dataset.id);
-    ["origine", "destination", "depart", "retour", "adultes", "enfants", "notes"].forEach(function (k) { v[k] = f[k].value.trim(); });
-    v.budget = v.budget || {}; ["transport", "logement", "repas", "activites", "autres"].forEach(function (k) { v.budget[k] = f["b_" + k].value.trim(); });
-    v.km = ($("#vc-km") || {}).value; v.conso = ($("#vc-conso") || {}).value; v.prixL = ($("#vc-prix") || {}).value; v.peage = ($("#vc-peage") || {}).value; v.ar = ($("#vc-ar") || {}).checked;
-    return v;
-  }
   var brouillon = null;
   function brouillonCR() { return brouillon || (brouillon = { actions: [] }); }
   function enregistrerCR(f, silencieux) {
@@ -1087,7 +1432,7 @@
         var o = JSON.parse(rd.result); var dd = o.donnees || o;
         if (!dd || typeof dd !== "object" || !Array.isArray(dd.taches)) throw new Error();
         ouvrirFenetre("Restaurer cette copie ?", '<p>Copie du ' + esc(o.date ? dateLongue(o.date) : "jour inconnu") + '. Elle remplacera toutes les données actuelles de l\'appli.</p>', '<button class="bouton discret" data-act="fermer">Annuler</button><button class="bouton" id="restaurer-ok">Restaurer</button>');
-        $("#restaurer-ok").onclick = function () { localStorage.setItem(CLE, JSON.stringify(dd)); charger(); appliquerTheme(); sauver(); fermerFenetre(); toast("Données restaurées."); aller("accueil"); };
+        $("#restaurer-ok").onclick = function () { if (codeActif() && !dd.code) dd.code = D.code; localStorage.setItem(CLE, JSON.stringify(dd)); charger(); appliquerTheme(); sauver(); fermerFenetre(); toast("Données restaurées."); aller("accueil"); };
       } catch (e) { toast("Ce fichier n'est pas une sauvegarde de Super Papa."); }
     };
     rd.readAsText(f);
@@ -1096,6 +1441,7 @@
   (function () { var d = document.createElement("div"); d.style.display = "flex"; d.style.flexDirection = "column"; d.style.rowGap = "1px"; d.appendChild(document.createElement("div")); d.appendChild(document.createElement("div")); document.body.appendChild(d); if (d.scrollHeight !== 1) document.documentElement.classList.add("sans-gap"); d.remove(); })();
   function appliquerTheme() {
     var t = D.reglages.theme || "laiton"; document.documentElement.setAttribute("data-theme", t);
+    document.documentElement.setAttribute("data-taille", D.reglages.taille || "normale");
     var fond = { laiton: "#15181C", acier: "#121821", clair: "#F3F1EC" }[t] || "#15181C";
     if (N && N.couleurs) try { N.couleurs(fond, t === "clair"); } catch (e) { }
   }
@@ -1103,6 +1449,8 @@
   // ---------- Fonctions appelées par le téléphone ----------
   var App = window.App = {
     retour: retour,
+    reprendreFaits: reprendreFaits,
+    ouvrirPage: function (p) { if (p === "bilan") { fermerFenetre(); aller("bilan"); } },
     majAuto: function () { if (!N || !N.chercherMaj || window.__autotest) return; if (!$("#fenetre").hidden) return; majAuto = true; try { N.chercherMaj(); } catch (e) { } },
     toast: toast,
     dictee: function (t) { var cb = rappelDictee; rappelDictee = null; if (cb && t) cb(String(t).trim()); },
@@ -1153,14 +1501,17 @@
     enregistre: function (ok) { toast(ok ? "Fichier enregistré." : "Enregistrement annulé."); if (ok && App._export) { D.derniereExport = aujourdhui(); sauver(); if (courant.page === "reglages") rafraichir(); } App._export = false; }
   };
   // Accès pour le test automatique
-  App._interne = { entete: entete, esc: esc, I: I, ico: ico, ouvrirFenetre: ouvrirFenetre, fermerFenetre: fermerFenetre, toast: toast, rafraichir: rafraichir, retour: retour, APRES: APRES, ouvrirLien: ouvrirLien, num: num, id: id, D: function () { return D; }, aller: aller, PAGES: PAGES, NOMS: NOMS_PAGES, texteDepuisZip: texteDepuisZip, lancerTraduction: lancerTraduction, inflerBrut: inflerBrut, TR: TR, sauver: sauver, charger: charger, prochaineDate: prochaineDate, calculVoiture: calculVoiture, courant: function () { return courant; }, pile: function () { return pile; } };
+  App._interne = { EXT: EXT, attrs: attrs, dicterPour: dicterPour, copier: copier, euros: euros, dateCourte: dateCourte, dateLongue: dateLongue, dateDe: dateDe, iso: iso, pad: pad, aujourdhui: aujourdhui, joursAvant: joursAvant, lendemain: lendemain, trouver: trouver, retirer: retirer, BAGAGES: BAGAGES, envoyerRappels: envoyerRappels, proposerAnnulation: proposerAnnulation, champModifie: function (v) { modifie = v; }, estModifie: function () { return modifie; }, occurrence: occurrence, chercher: chercher, cocher: cocher, verrouille: verrouille, expirer: function () { ouvertLe = 0; }, entete: entete, esc: esc, I: I, ico: ico, ouvrirFenetre: ouvrirFenetre, fermerFenetre: fermerFenetre, toast: toast, rafraichir: rafraichir, retour: retour, APRES: APRES, ouvrirLien: ouvrirLien, num: num, id: id, D: function () { return D; }, aller: aller, PAGES: PAGES, NOMS: NOMS_PAGES, texteDepuisZip: texteDepuisZip, lancerTraduction: lancerTraduction, inflerBrut: inflerBrut, TR: TR, sauver: sauver, charger: charger, prochaineDate: prochaineDate, calculVoiture: calculVoiture, courant: function () { return courant; }, pile: function () { return pile; } };
 
   // ---------- Démarrage ----------
   appliquerTheme();
   if (retrouvees) { sauver(); setTimeout(function () { toast("Tes données ont été retrouvées grâce à la copie automatique."); }, 600); }
   courant = { page: "accueil", p: {} };
   rendre();
+  reprendreFaits();
   envoyerRappels();
+  document.addEventListener("visibilitychange", function () { if (document.hidden) return; reprendreFaits(); reverrouiller(); });
+  setInterval(function () { reverrouiller(); if (!document.hidden) reprendreFaits(); }, 15000);
   if (N && N.majFaite) { try { var vm = N.majFaite(); if (vm) setTimeout(function () { toast("Mise à jour installée : version " + vm + "."); }, 400); } catch (e) { } }
   setInterval(function () { if (!document.hidden) App.majAuto(); }, 30 * 60000);
   if (!N && window.speechSynthesis) App.voixPrete();

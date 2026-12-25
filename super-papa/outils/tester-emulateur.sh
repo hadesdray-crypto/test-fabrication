@@ -21,7 +21,7 @@ adb shell am start -n fr.superpapa/.MainActivity
 sleep 6; adb exec-out screencap -p > "$SORTIE/0-accueil.png"
 adb shell am start -n fr.superpapa/.MainActivity --ez autotest true --ez traduction "$TRAD" --es sha "$SHA" --ez simu "$SIMU"
 FIN=""; n=1
-for s in $(seq 1 220); do
+for s in $(seq 1 380); do
   sleep 2
   adb logcat -d -s SUPERPAPA:I > "$SORTIE/journal.txt"
   if [ $((s % 4)) -eq 0 ] && [ $n -lt 12 ]; then adb exec-out screencap -p > "$SORTIE/$n.png"; n=$((n+1)); fi

@@ -17,6 +17,18 @@
     return pb;
   }
   var j = new Date(); var js = j.getFullYear() + "-" + ("0" + (j.getMonth() + 1)).slice(-2) + "-" + ("0" + j.getDate()).slice(-2);
+  // 0. Messages : deux boîtes s'écrivent avec les vrais relais
+  etape(function () { var fait = false; LIEN.essai = function (t) { fait = true; var r = JSON.parse(t); log("lien " + t); if (r.erreur) echec("lien " + r.erreur); ["codeFaux", "codeBon", "texte", "photo", "sansDoublon", "vu", "coupe"].forEach(function (k) { if (!r[k]) echec("lien : " + k); }); if (r.relies !== 2) echec("lien : relies " + r.relies); if (r.accuses !== 2) echec("lien : accusés " + r.accuses); }; LienNatif.essai(); attente.unshift([function () { if (!fait) echec("lien : pas de réponse"); }, 10]); }, 150000);
+  etape(function () { LIEN.ouvrir(); }, 600);
+  etape(function () { if (!document.getElementById("lien")) echec("messages : page absente"); if (!App.retour() || LIEN.ouvert()) echec("messages : retour"); GUIDE.ouvrir(); }, 600);
+  etape(function () { if (!App.retour()) echec("guide : retour"); log("voix du guide : " + LienNatif.voixGuide().slice(0, 120)); I.aller("accueil"); ENVERS.feler(150, 200); }, 500);
+  etape(function () { ENVERS.tout(); if (!document.getElementById("envers-texte") || !App.retour() || ENVERS.actif()) echec("envers"); }, 300);
+  // 0b. Mode outils : cartouches, écran sombre, et rien d'autre que les outils par-dessus le verrouillage
+  etape(function () { var r = MODE_OUTILS.reglages(); r.actif = true; r.facon = "toujours"; MODE_OUTILS.montrer(true); }, 2500);
+  etape(function () { var e = JSON.parse(VeilleNatif.etat()); log("mode outils " + JSON.stringify(e)); if (!document.getElementById("mode-outils") || !e.auDessus || !e.allume) echec("mode outils : réglages du téléphone"); document.querySelector('[data-mo="ouvrir"]').click(); }, 900);
+  etape(function () { if (!/^op_/.test(I.courant().page)) echec("mode outils : cartouche"); I.aller("accueil"); }, 2500);
+  etape(function () { var e = JSON.parse(VeilleNatif.etat()); if (e.auDessus || e.allume) echec("mode outils : page privée au-dessus du verrouillage"); MODE_OUTILS.quitter(); MODE_OUTILS.reglages().facon = "leve"; I.sauver(); }, 400);
+  etape(function () { var fini = false; App._test0 = App.webReponse; App.webReponse = function (r, c, t) { if (r !== "essai") return App._test0(r, c, t); fini = true; log("base publique : code " + c + ", " + (t || "").length + " signes"); }; Natif.lireWeb("https://data.geopf.fr/geocodage/search?q=Paris&limit=1", "essai"); }, 6000);
   // 1. Saisies réelles par les formulaires
   etape(function () { I.aller("taches"); var f = document.querySelector('[data-form="tache"]'); f.titre.value = "Tâche de test"; f.prio.checked = true; f.querySelector('[type=submit]').click(); });
   etape(function () { if (!I.D().taches.some(function (t) { return t.titre === "Tâche de test" && t.prio; })) echec("ajout tâche"); I.aller("rdvEdit", { date: js }); var f = document.querySelector('[data-form="rdv"]'); f.titre.value = "Rendez-vous de test"; f.heure.value = "23:59"; f.querySelector('[type=submit]').click(); });
@@ -25,9 +37,22 @@
   etape(function () { if (!I.D().equipe.length) echec("ajout personne"); I.aller("projetEdit", {}); var f = document.querySelector('[data-form="projet"]'); f.titre.value = "Projet test"; f.cout.value = "1200"; f.essentiel.checked = true; f.querySelector('[type=submit]').click(); });
   etape(function () { if (!I.D().projets.some(function (p) { return p.titre === "Projet test" && p.essentiel; })) echec("ajout projet"); I.aller("processusModele", { id: (window.CONTENU_PROCESSUS[0] || {}).id }); document.querySelector('[data-act="processus-depuis"]').click(); });
   etape(function () { if (!I.D().processus.length) echec("processus depuis modèle"); document.querySelector('[data-act="voyage-nouveau"]') || I.aller("voyages"); document.querySelector('[data-act="voyage-nouveau"]').click(); });
-  etape(function () { var f = document.querySelector('[data-form="voyage"]'); f.destination.value = "Rome"; f.b_transport.value = "300"; f.b_logement.value = "450"; f.querySelector('[type=submit]').click(); });
+  etape(function () { var f = document.querySelector('[data-form="voyage"]'); f.destination.value = "Rome"; f.depart.value = js; f.retour.value = js; f.querySelector('[type=submit]').click(); });
+  etape(function () { document.querySelector('#v-onglets [data-v="budget"]').click(); });
+  etape(function () { var f = document.querySelector('[data-form="voyage-budget"]'); f.b_transport.value = "300"; f.b_logement.value = "450"; f.querySelector('[type=submit]').click(); });
+  etape(function () { var v = I.D().voyages.filter(function (x) { return x.destination === "Rome"; })[0]; if (!v || !v.budget || v.budget.logement !== "450") echec("budget du voyage"); I.aller("reservation", { voyage: v.id, type: "avion" }); });
+  etape(function () { var f = document.querySelector('[data-form="reservation"]'); f.compagnieListe.value = "Transavia"; f.date.value = js; f.ref.value = "ESSAI1"; f.prix.value = "99,90"; f.querySelector('[type=submit]').click(); });
+  etape(function () { var v = I.D().voyages.filter(function (x) { return x.destination === "Rome"; })[0], r = v && (v.reservations || [])[0]; if (!r || r.compagnie !== "Transavia" || r.ref !== "ESSAI1") echec("réservation d'avion"); });
   etape(function () { var v = I.D().voyages.filter(function (x) { return x.destination === "Rome"; })[0]; if (!v) echec("voyage"); I.aller("budget"); var f = document.querySelector('[data-form="budget"]'); f.libelle.value = "Essai"; f.montant.value = "12,50"; f.querySelector('[type=submit]').click(); });
   etape(function () { if (!I.D().budget.some(function (b) { return b.montant === 12.5; })) echec("budget virgule"); });
+  // 1b. Ajout rapide, note, annulation d'une suppression, répétition, recherche
+  etape(function () { I.aller("accueil"); document.querySelector('[data-act="ajout-vite"]').click(); });
+  etape(function () { document.getElementById("aj-texte").value = "Course rapide de test"; document.querySelector('[data-act="aj-ok"]').click(); });
+  etape(function () { if (JSON.stringify(I.D()).indexOf("Course rapide de test") < 0) echec("ajout rapide"); I.D().notes.push({ id: "note-test", texte: "Note de test", d: js }); I.sauver(); I.aller("notes"); var b = document.querySelector('[data-act*="suppr"]'); if (!b) { echec("note non supprimable"); return; } b.click(); });
+  etape(function () { var c = document.querySelector("#fenetre:not([hidden]) .bouton.danger"); if (c) c.click(); });
+  etape(function () { var b = document.querySelector("#annuler button"); if (!b) { echec("bouton Annuler absent"); return; } b.click(); });
+  etape(function () { if (!I.D().notes.length) echec("annulation de suppression"); var t = { id: "rep-test", titre: "Répétition de test", date: js, rep: "semaine" }; I.D().taches.push(t); I.cocher(t, true); I.sauver(); if (I.D().taches.filter(function (x) { return x.titre === "Répétition de test"; }).length !== 2) echec("tâche répétée"); I.aller("rechercher"); var r = document.getElementById("rech"); r.value = "repetition"; r.dispatchEvent(new Event("input", { bubbles: true })); });
+  etape(function () { var z = document.getElementById("rech-res"); if (!z || z.textContent.indexOf("Répétition de test") < 0) echec("recherche sans accents"); if (!Natif.faitsNotification || !Array.isArray(JSON.parse(Natif.faitsNotification()))) echec("lecture des tâches faites depuis une notification"); }, 400);
   // 2. Persistance après rechargement des données
   etape(function () { I.charger(); if (!I.D().taches.some(function (t) { return t.titre === "Tâche de test"; })) echec("données non gardées"); });
   // 3. Toutes les pages, sans débordement

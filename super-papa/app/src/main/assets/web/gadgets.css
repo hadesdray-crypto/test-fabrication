@@ -1,0 +1,87 @@
+/* Super Papa : « Mon bâtiment » et « Pour épater ». Couleurs tirées du style choisi. */
+
+/* ---------- En haut des outils ---------- */
+.gg-unes { display: flex; flex-direction: column; gap: 10px; }
+.gg-une { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; font: inherit; color: var(--texte); background: var(--carte); border: 1px solid var(--accent); border-radius: 18px; padding: 14px; min-height: 84px; }
+.gg-une .ico { width: 46px; height: 46px; }
+.gg-une span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gg-une b { font-size: 18px; overflow-wrap: anywhere; }
+.gg-une small { font-size: 13px; color: var(--doux); line-height: 1.35; }
+.gg-une.batiment { position: relative; overflow: hidden; padding: 20px 14px; border-width: 2px; }
+.gg-une.batiment::after { content: ""; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px; border: 2px solid var(--accent); border-radius: 18px; transform: rotate(32deg); opacity: .22; pointer-events: none; }
+.gg-une.batiment b { font-size: 22px; }
+
+/* ---------- Démonstrations ---------- */
+.gg { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.gg-liste .tuile { min-height: 124px; }
+.gg-scene { border-radius: 18px; overflow: hidden; border: 1px solid var(--bord2); background: #05080F; min-width: 0; line-height: 0; }
+.gg-scene canvas { display: block; width: 100%; max-width: 100%; }
+canvas.gg-doigt { touch-action: none; cursor: grab; }
+.gg input[type=range], .gg > input[type=range] { width: 100%; min-height: 44px; }
+.gg [hidden], .bat [hidden] { display: none !important; }
+.gg-seg button { min-height: 46px; line-height: 1.25; }
+.gg-dire { border-color: var(--accent); }
+.gg-dire p { font-size: 17px; line-height: 1.5; font-style: italic; }
+.gg-dire .bouton { font-size: 13px; font-weight: 600; }
+.gg-pastille { width: 14px; height: 14px; border-radius: 7px; flex-shrink: 0; box-shadow: 0 0 8px rgba(255,255,255,.25); }
+.gg-grand { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.gg-chiffre b { font-size: 24px; color: var(--accent); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.gg-chiffre span { font-size: 12px; color: var(--doux); line-height: 1.35; }
+.gg-grand .gg-chiffre:nth-child(2), .gg-grand .gg-chiffre:nth-child(4), .gg-grand .gg-chiffre:nth-child(5) { grid-column: 1 / -1; }
+.gg-note { align-items: center; text-align: center; }
+.gg-note b { font-size: 26px; color: var(--accent); }
+.gg-reponse { align-items: center; text-align: center; }
+.gg-reponse b { font-size: 34px; color: var(--accent); }
+.gg-pas { margin: 0; padding-left: 20px; line-height: 1.5; }
+.gg-pas li { margin-bottom: 8px; }
+.gg-cartes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.gg-cartes > div { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.gg-cartes .bouton { width: 100%; padding: 8px 2px; }
+.gg-carte { background: #F6F2E8; color: #16181D; border-radius: 8px; padding: 4px 2px; text-align: center; font-size: 12px; line-height: 1.2; display: block; }
+.gg-carte b { display: block; font-size: 15px; }
+.gg-carte.rouge { color: #B3201B; }
+.gg-zone { width: 100%; min-height: 250px; border-radius: 18px; border: 2px solid var(--accent); background: var(--carte); color: var(--texte); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.gg-zone b { font-size: 34px; }
+.gg-zone.rouge { background: #8E2620; border-color: #FF8C80; color: #fff; }
+.gg-zone.vert { background: #1F7A3E; border-color: #8CF0AE; color: #fff; }
+.gg-cases { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.gg-case { min-height: 110px; border-radius: 18px; border: 3px solid transparent; font: 700 26px/1 Roboto, sans-serif; color: rgba(255,255,255,.85); touch-action: manipulation; }
+.gg-case.c0 { background: #7B2A2A; } .gg-case.c1 { background: #24507F; } .gg-case.c2 { background: #2B6A3C; } .gg-case.c3 { background: #7E671B; }
+.gg-case.allume { border-color: #fff; filter: brightness(1.9); }
+.gg-record { text-align: center; font-weight: 700; }
+@media (min-width: 700px) { .gg-unes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .gg-liste { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ---------- Mon bâtiment ---------- */
+.bat { display: flex; flex-direction: column; gap: 12px; min-width: 0; --encre: var(--texte); --trait: var(--bord2); --rouge: var(--accent); --ambre: var(--acier); }
+.bat > div:empty { display: none; }
+.bat #bat-msg, .bat #bat-fiche, .bat #bat-notescarte, .bat #bat-actions, .bat #bat-saved { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.bat #bat-msg:empty, .bat #bat-fiche:empty, .bat #bat-notescarte:empty, .bat #bat-actions:empty, .bat #bat-saved:empty { display: none; }
+.bat label { font-size: 13px; color: var(--doux); font-weight: 600; }
+.bat .rangee { display: flex; flex-wrap: wrap; gap: 8px; }
+.bat .rangee > * { flex: 1 1 140px; }
+.bat-poste { display: flex; flex-wrap: wrap; gap: 8px; }
+.bat-poste .bouton { flex: 1 1 120px; padding: 8px 10px; min-height: 44px; }
+.bat-choix { width: 100%; justify-content: flex-start; text-align: left; flex-wrap: wrap; }
+.bat-sec { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; }
+.bat-sec > summary { padding: 10px 14px; justify-content: space-between; gap: 8px; list-style: none; }
+.bat summary::-webkit-details-marker { display: none; }
+.bat-sec > summary::before, .bat-sec[open] > summary::before { content: none; }
+.bat-sec > summary::after { content: "+"; font-size: 22px; color: var(--accent); flex: none; }
+.bat-sec[open] > summary::after { content: "\2212"; }
+.bat-corps { padding: 0 14px 14px; overflow-wrap: anywhere; }
+.bat-ligne { padding: 8px 0; border-bottom: 1px solid var(--bord); overflow-wrap: anywhere; }
+.bat-ligne:last-of-type { border-bottom: 0; }
+.bat-l { font-size: 13px; color: var(--doux); }
+.bat-v { font-size: 16px; margin: 2px 0; }
+.bat-s { font-size: 12px; color: var(--doux); line-height: 1.5; margin-top: 2px; }
+.bat a.source { display: inline-block; min-height: 44px; line-height: 44px; vertical-align: middle; max-width: 100%; }
+.bat .bat-s a.source { line-height: 1.35; padding: 13px 0; min-height: 0; }
+.bat-detail { margin-top: 8px; border-top: 1px dashed var(--bord2); padding-top: 4px; }
+.bat-detail > summary { font-size: 14px; color: var(--accent); }
+.bat svg.bat-svg { width: 100%; height: auto; background: var(--fond); border-radius: 12px; border: 1px solid var(--bord); fill: #000; stroke: none; stroke-width: 1; }
+.bat .etiquette { display: inline-block; align-self: flex-start; text-transform: none; }
+.bat .etiquette.vert { background: var(--ok); }
+.bat .etiquette.ambre { background: var(--alerte); }
+.bat .etiquette.rouge { background: var(--alerte); }
+.bat .encadre-verif, .bat .encadre-alerte { border-left: 3px solid var(--alerte); background: var(--fond); border-radius: 0 8px 8px 0; padding: 8px 10px; font-size: 13px; line-height: 1.45; margin-top: 8px; }
+.bat input[type=search] { width: 100%; }
