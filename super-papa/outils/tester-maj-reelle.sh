@@ -3,7 +3,7 @@
 # elle doit proposer toute seule la nouvelle, on valide, et la nouvelle version doit être installée.
 set -u
 ANCIEN="$1"; CODE="$2"; SORTIE="captures/mise-a-jour-reelle"; mkdir -p "$SORTIE"
-adb wait-for-device; adb shell input keyevent KEYCODE_WAKEUP || true; adb shell wm dismiss-keyguard || true
+adb wait-for-device; adb shell settings put global hide_error_dialogs 1 || true; adb shell input keyevent KEYCODE_WAKEUP || true; adb shell wm dismiss-keyguard || true
 adb install -r -g "$ANCIEN" || { echo "ECHEC installation ancienne version"; exit 1; }
 adb shell appops set fr.superpapa REQUEST_INSTALL_PACKAGES allow || true
 ecran() { adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml 2>&1 | tail -1; adb pull -q /sdcard/ui.xml "$SORTIE/ui.xml" >/dev/null 2>&1; }
@@ -23,7 +23,7 @@ PY
 version() { adb shell dumpsys package fr.superpapa | grep -o 'versionCode=[0-9]*' | head -1 | cut -d= -f2; }
 echo "Version installée au départ : $(version), attendue après mise à jour : $CODE"
 PROPOSEE=""
-for essai in $(seq 1 2); do # le serveur de fichiers peut garder l'ancienne version quelques minutes
+for essai in $(seq 1 4); do # le serveur de fichiers peut garder l'ancienne version quelques minutes
   adb shell am force-stop fr.superpapa; adb shell am start -n fr.superpapa/.MainActivity >/dev/null
   for s in $(seq 1 12); do sleep 3; ecran; p=$(toucher "Mettre à jour maintenant"); [ -n "$p" ] && { PROPOSEE="$p"; break 2; }; done
   adb exec-out screencap -p > "$SORTIE/essai-$essai.png"; grep -oE 'text="[^"]{2,70}"' "$SORTIE/ui.xml" | head -30; adb logcat -d -s SUPERPAPA:I | tail -8
