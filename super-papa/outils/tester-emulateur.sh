@@ -11,6 +11,9 @@ SIMU=false; grep -q "SIMULATEUR PRET" "$SORTIE/simulateur.txt" && SIMU=true
 adb shell settings put global window_animation_scale 0 || true
 adb shell input keyevent KEYCODE_WAKEUP || true
 adb shell wm dismiss-keyguard || true
+# le message « l'écran d'accueil ne répond pas » du téléphone virtuel ne doit pas bloquer l'essai
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell svc power stayon true || true
 sleep 2
 adb install -r -g "$APK" || { echo "ECHEC installation"; exit 1; }
 adb logcat -c
