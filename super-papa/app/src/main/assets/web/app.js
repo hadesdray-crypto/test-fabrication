@@ -119,6 +119,7 @@
     window.scrollTo(0, 0);
   }
   function retour() {
+    if (window.AMELIO && window.AMELIO.fermer()) return true;
     if (!$("#fenetre").hidden) { fermerFenetre(); return true; }
     if (modifie) { garde(retour); return true; }
     nettoyerVoyageVide();
@@ -246,6 +247,12 @@
   var PAGES = {}, APRES = {};
 
   // ---------- Aujourd'hui ----------
+  // Encart « Améliorations à apporter » (ameliorations.js) : les idées sont gardées avec le reste des données
+  function encartAmelio() { return '<div class="carte"><h3>Améliorations à apporter</h3><p class="doux">Une idée ou un défaut ? Écris-le, garde-le, envoie-le quand tu veux.</p><button class="bouton second" data-amelio>Écrire une idée</button></div>'; }
+  window.AMELIO_CFG = { app: "Super Papa", version: function () { return N && N.version ? N.version() : ""; }, page: function () { return NOMS_PAGES[courant.page] || ""; },
+    lire: function () { return D.ameliorations || []; }, ecrire: function (l) { D.ameliorations = l; sauver(); },
+    partager: N && N.partagerTexte ? function (t, x) { N.partagerTexte(t, x); } : null,
+    fond: "var(--fond)", carte: "var(--carte)", texte: "var(--texte)", doux: "var(--doux)", bord: "var(--bord2)", accent: "var(--accent)", surAccent: "var(--sur-accent)" };
   PAGES.accueil = function () {
     var j = aujourdhui();
     var prio = D.taches.filter(function (t) { return t.prio && (!t.fait || t.faitLe === j); });
@@ -273,6 +280,7 @@
     var proj = D.projets.filter(function (p) { return p.essentiel && p.statut !== "fait"; })[0];
     if (proj) h += '<button class="carte" style="text-align:left;color:inherit;font:inherit" data-act="aller" data-page="projetEdit" data-id="' + proj.id + '"><span class="surtitre">Un projet qui compte</span><h3>' + esc(proj.titre) + '</h3><p class="doux">Une petite étape cette semaine suffit pour avancer.</p></button>';
     h += '<div class="carte tirets"><p class="doux"><b style="color:var(--texte)">Pensée du jour :</b> ' + esc(pensee()) + '</p></div>';
+    h += encartAmelio();
     return h;
   };
   function aVenir() {
@@ -823,6 +831,7 @@
     h += '<div class="carte"><h3>Voix</h3><p class="doux">Voix actuelle : ' + esc(nomVoix(r.voix)) + ' · ' + (r.genre === "fille" ? "voix de fille" : "voix de garçon") + '</p><button class="bouton second" data-act="aller" data-page="voix">' + I.ecouter + 'Choisir la voix</button><label class="bascule"><input type="checkbox" data-act="annonce"' + (r.annonce ? " checked" : "") + '>Résumé de la journée à voix haute à l\'ouverture</label></div>';
     h += '<div class="carte"><h3>Personnalisation</h3><div class="segments">' + [["laiton", "Anthracite"], ["acier", "Bleu acier"], ["clair", "Clair"]].map(function (t) { return '<button data-act="theme" data-v="' + t[0] + '" class="' + (r.theme === t[0] ? "actif" : "") + '">' + t[1] + '</button>'; }).join("") + '</div></div>';
     h += '<div class="carte"><h3>Mises à jour</h3><p class="doux">Version installée : ' + esc(N && N.version ? N.version() : "aperçu") + '</p><button class="bouton second" data-act="maj-verifier">' + I.maj + 'Vérifier maintenant</button></div>';
+    h += encartAmelio();
     h += '<div class="carte"><h3>Sauvegarde</h3><p class="doux">Toutes tes données restent sur ce téléphone. Une copie automatique est faite chaque jour dans l\'appli. Pour changer de téléphone, enregistre aussi une copie en fichier.</p><p class="doux petit">Dernière copie en fichier : ' + (D.derniereExport ? dateLongue(D.derniereExport) + " (il y a " + (-joursAvant(D.derniereExport)) + " jour" + (-joursAvant(D.derniereExport) > 1 ? "s" : "") + ")" : "jamais") + '</p><div class="boutons"><button class="bouton second" data-act="sauvegarder">' + I.sauve + 'Enregistrer mes données</button><label class="bouton discret" style="position:relative;overflow:hidden">Restaurer une copie<input type="file" id="restaurer" accept=".json,application/json,text/plain,*/*" class="fichier-sur" aria-label="Restaurer une copie"></label></div></div>';
     var acces = null; try { acces = N && N.etatAcces ? JSON.parse(N.etatAcces()) : null; } catch (e) { acces = null; }
     if (acces) h += '<div class="carte"><h3>Autorisations</h3><p class="doux">Rappels (notifications) : <b style="color:' + (acces.notifications ? "var(--ok)" : "var(--alerte)") + '">' + (acces.notifications ? "autorisés" : "bloqués") + '</b><br>Agenda du téléphone : <b style="color:' + (acces.agenda ? "var(--ok)" : "var(--alerte)") + '">' + (acces.agenda ? "autorisé" : "bloqué") + '</b></p>' + (!acces.notifications || !acces.agenda ? '<p class="doux petit">Sans ces accès, les rappels ne sonnent pas ou l\'agenda du téléphone n\'apparaît pas. Touche le bouton, puis « Autorisations ».</p><button class="bouton second" data-act="reglages-appli">Ouvrir les réglages de l\'appli</button>' : "") + '</div>';
