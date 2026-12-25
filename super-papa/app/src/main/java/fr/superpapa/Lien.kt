@@ -73,6 +73,8 @@ class Boite(val c: Context, nom: String) {
     private val verrou = Any()
     private var etat = lireObjet(fEtat)
     private var liste = lireListe(fMessages)
+    private val fMaison = File(dossier, "maison.json")
+    private var maison = lireObjet(fMaison)
     var arrivee: ((JSONObject) -> Unit)? = null
     var changement: (() -> Unit)? = null
     @Volatile var derniereErreur = ""
@@ -233,8 +235,8 @@ class Boite(val c: Context, nom: String) {
         val dernier = lis("contact", "0").toLongOrNull() ?: 0L
         if (dernier > 0 && System.currentTimeMillis() - dernier > 150 * 60000L) {
             avecEtat { it.put("contact", System.currentTimeMillis()) }
-            redemander(); envoyerAttente(true)
-        } else envoyerAttente(false)
+            redemander(); envoyerAttente(true); maisonEnvoyer(true)
+        } else { envoyerAttente(false); maisonEnvoyer() }
     }
     private fun redemander() {
         val ai = JSONObject()
@@ -275,12 +277,16 @@ class Boite(val c: Context, nom: String) {
             if (k != "retrait") arrivee?.invoke(JSONObject().put("genre", if (connu.isEmpty()) "relie" else "nouveau"))
         }
         when (k) {
-            "bonjour" -> { publier(JSONObject().put("k", "bonjour2"), null); changement?.invoke() }
-            "bonjour2" -> changement?.invoke()
+            "bonjour" -> { publier(JSONObject().put("k", "bonjour2"), null); changement?.invoke(); Thread { maisonEnvoyer(true) }.start() }
+            "bonjour2" -> { changement?.invoke(); Thread { maisonEnvoyer(true) }.start() }
+            "maison" -> maisonRecue(t.optJSONArray("l") ?: JSONArray())
+            // un ordre trop vieux n'est jamais exécuté : personne n'attend qu'une lampe s'allume une heure après
+            "ordre" -> if (kotlin.math.abs(System.currentTimeMillis() - t.optLong("t")) < 3 * 60000L && ordresVus.add(t.optString("id"))) arrivee?.invoke(JSONObject().put("genre", "ordre").put("id", t.optString("id")).put("cle", t.optString("cle")))
+            "ordreFait" -> arrivee?.invoke(JSONObject().put("genre", "ordreFait").put("id", t.optString("id")).put("ok", t.optBoolean("ok")).put("texte", t.optString("texte")))
             "retrait" -> { avecEtat { oublier(it) }; arrivee?.invoke(JSONObject().put("genre", "coupe")); changement?.invoke() }
             "accuse" -> { modifier(t.optString("id")) { if (it.optString("etat") != "vu") it.put("etat", "recu") }; changement?.invoke() }
             "vu" -> { modifier(t.optString("id")) { it.put("etat", "vu") }; changement?.invoke() }
-            "redemande" -> { val ai = t.optJSONObject("ai"); Thread { envoyerAttente(true, ai) }.start() }
+            "redemande" -> { val ai = t.optJSONObject("ai"); Thread { envoyerAttente(true, ai); maisonEnvoyer(true) }.start() }
             "msg" -> message(t, clair.copyOfRange(4 + n, clair.size))
         }
     }
@@ -308,6 +314,50 @@ class Boite(val c: Context, nom: String) {
     }
     fun bonjour() = publier(JSONObject().put("k", "bonjour"), null)
 
+    // ---------- maison commune ----------
+    // Courses, menu, choses à faire, dates, rendez-vous, commandes de la maison : le même contenu sur les deux téléphones.
+    // Chaque élément porte l'heure de sa dernière modification : la plus récente l'emporte, dans n'importe quel ordre d'arrivée.
+    fun maisonEtat(): String = synchronized(verrou) { val l = JSONArray(); maison.keys().forEach { l.put(maison.getJSONObject(it)) }; l.toString() }
+    fun maisonPoser(l: JSONArray) = synchronized(verrou) {
+        for (i in 0 until l.length()) {
+            val e = l.optJSONObject(i) ?: continue; val id = e.optString("id"); if (!ID_MAISON.matches(id)) continue
+            val m = maxOf(System.currentTimeMillis(), (maison.optJSONObject(id)?.optLong("m") ?: 0L) + 1)
+            maison.put(id, JSONObject().put("id", id).put("k", e.optString("k")).put("v", e.optJSONObject("v") ?: JSONObject()).put("x", e.optBoolean("x")).put("m", m).put("par", lis("moi")).put("av", 1))
+        }
+        ecrire(fMaison, maison.toString())
+    }
+    /** Envoie ce qui a changé ; `tout` : l'ensemble, après une coupure ou à la première rencontre. */
+    fun maisonEnvoyer(tout: Boolean = false) {
+        if (!relie || lis("autre").isEmpty()) return
+        synchronized(envoiEnCours) {
+            val vieux = System.currentTimeMillis() - 30 * JOUR
+            val l = synchronized(verrou) { maison.keys().asSequence().map { JSONObject(maison.getJSONObject(it).toString()) }.filter { (it.has("av") || tout) && !(it.optBoolean("x") && it.optLong("m") < vieux) }.toList() }
+            for (bloc in l.chunked(80)) {
+                val envoi = JSONArray(); bloc.forEach { val c = JSONObject(it.toString()); c.remove("av"); envoi.put(c) }
+                try { publier(JSONObject().put("k", "maison").put("l", envoi), null) } catch (e: Exception) { return }
+                synchronized(verrou) { bloc.forEach { b -> maison.optJSONObject(b.optString("id"))?.let { if (it.optLong("m") == b.optLong("m")) it.remove("av") } }; ecrire(fMaison, maison.toString()) }
+            }
+        }
+    }
+    private fun maisonRecue(l: JSONArray) {
+        val neufs = JSONArray()
+        synchronized(verrou) {
+            for (i in 0 until l.length()) {
+                val e = l.optJSONObject(i) ?: continue; val id = e.optString("id"); if (!ID_MAISON.matches(id) || e.toString().length > 6000) continue
+                val a = maison.optJSONObject(id)
+                if (a != null && (a.optLong("m") > e.optLong("m") || (a.optLong("m") == e.optLong("m") && a.optString("par") >= e.optString("par")))) continue
+                neufs.put(JSONObject(e.toString()).put("avant", a?.optJSONObject("v") ?: JSONObject.NULL).put("avantX", a == null || a.optBoolean("x")))
+                e.remove("av"); maison.put(id, e)
+            }
+            if (neufs.length() > 0) ecrire(fMaison, maison.toString())
+        }
+        if (neufs.length() > 0) arrivee?.invoke(JSONObject().put("genre", "maison").put("l", neufs))
+    }
+    /** Demande au téléphone qui commande la maison de lancer une action qu'il a lui-même choisi de partager. */
+    fun ordre(cle: String): String { val id = hex(alea(8)); publier(JSONObject().put("k", "ordre").put("id", id).put("cle", cle).put("t", System.currentTimeMillis()), null); return id }
+    fun repondreOrdre(id: String, ok: Boolean, texte: String) = publier(JSONObject().put("k", "ordreFait").put("id", id).put("ok", ok).put("texte", texte), null)
+    private val ordresVus = java.util.Collections.synchronizedSet(HashSet<String>())
+
     // ---------- messages gardés ----------
     private fun garder() = ecrire(fMessages, liste.toString())
     fun messages(): List<JSONObject> = synchronized(verrou) { (0 until liste.length()).map { JSONObject(liste.getJSONObject(it).toString()) } }
@@ -333,6 +383,7 @@ class Boite(val c: Context, nom: String) {
         const val MAX_MORCEAUX = 10
         const val MAX_OCTETS = 17_000_000L
         const val JOUR = 86_400_000L
+        private val ID_MAISON = Regex("[A-Za-z0-9_-]{1,60}")
         private const val ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
         fun alea(n: Int) = ByteArray(n).also { SecureRandom().nextBytes(it) }
         fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
@@ -348,6 +399,9 @@ object Lien {
     @Volatile var page: ((String) -> Unit)? = null
     private const val CANAL_MOTS = "mots"
     private const val CANAL_VEILLE = "mots-veille"
+    private const val CANAL_MAISON = "maison"
+    /** Vrai quand l'appli est devant : pas besoin de notification pour ce qui change sous les yeux. */
+    @Volatile var devant = false
     private const val REVEIL = 4300
 
     fun mairie(c: Context) = c.packageName.contains("mairie")
@@ -380,6 +434,7 @@ object Lien {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(CANAL_MOTS, "Messages de " + autre(c), NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CANAL_MAISON, "La maison commune", NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(CANAL_VEILLE, "Réception des messages", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) })
     }
     private fun constructeur(c: Context, canal: String) = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, canal) else @Suppress("DEPRECATION") Notification.Builder(c)).setSmallIcon(android.R.drawable.ic_dialog_email)
@@ -395,7 +450,10 @@ object Lien {
         fun simple(titre: String, texte: String, n: Int) { val o = PendingIntent.getActivity(c, n, Intent(c, MainActivity::class.java).putExtra("lien", true), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             try { nm.notify(n, constructeur(c, CANAL_MOTS).setContentTitle(titre).setContentText(texte).setStyle(Notification.BigTextStyle().bigText(texte)).setContentIntent(o).setAutoCancel(true).build()) } catch (e: Exception) { } }
         when (m.optString("genre")) {
-            "relie" -> { simple("C'est relié", "Vos deux téléphones peuvent s'écrire.", 4002); page?.invoke("LIEN.relie && LIEN.relie()"); return }
+            "maison" -> { page?.invoke("window.MAISON && MAISON.change()"); val t = phrases(c, m.optJSONArray("l") ?: JSONArray()); if (t.isNotEmpty() && !devant && boite(c).reglage("maison", "oui") == "oui") annonce(c, nm, t); return }
+            "ordre" -> { Thread { val r = try { MaisonOrdres.executer(c, m.optString("cle")) } catch (e: Throwable) { Pair(false, "Ça n'a pas marché.") }; try { boite(c).repondreOrdre(m.optString("id"), r.first, r.second) } catch (e: Exception) { } }.start(); return }
+            "ordreFait" -> { page?.invoke("window.MAISON && MAISON.fait(" + JSONObject.quote(m.toString()) + ")"); return }
+            "relie" -> { simple("C'est relié", "Vos deux téléphones peuvent s'écrire et partagent la maison.", 4002); page?.invoke("LIEN.relie && LIEN.relie()"); return }
             "nouveau" -> { simple("Un nouveau téléphone utilise votre code", "Si ce n'est pas le changement de téléphone de $nom, coupe le lien et crée un nouveau code.", 4003); return }
             "coupe" -> { simple("Le lien a été coupé", "$nom a coupé le lien. Les messages déjà reçus sont gardés.", 4004); return }
         }
@@ -415,6 +473,26 @@ object Lien {
         if (grand && (!verrouille || surVerrou)) k.setFullScreenIntent(pi, true)
         try { nm.notify(n, k.build()) } catch (e: Exception) { }
         if (grand && peutDessus(c) && (!verrouille || surVerrou)) Handler(Looper.getMainLooper()).post { try { c.startActivity(voir) } catch (e: Exception) { } }
+    }
+    private fun annonce(c: Context, nm: NotificationManager, l: List<String>) {
+        val o = PendingIntent.getActivity(c, 4005, Intent(c, MainActivity::class.java).putExtra("maison", true), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        try { nm.notify(4005, constructeur(c, CANAL_MAISON).setContentTitle("La maison").setContentText(l.first()).setStyle(Notification.BigTextStyle().bigText(l.take(6).joinToString("\n"))).setContentIntent(o).setAutoCancel(true).build()) } catch (e: Exception) { }
+    }
+    /** Ce qui vient de changer, en phrases courtes. */
+    private fun phrases(c: Context, l: JSONArray): List<String> {
+        val r = ArrayList<String>(); val nom = autre(c); val moi = if (mairie(c)) "maman" else "papa"; val achats = ArrayList<String>(); val pris = ArrayList<String>()
+        for (i in 0 until l.length()) {
+            val e = l.getJSONObject(i); val v = e.optJSONObject("v") ?: continue; val a = e.optJSONObject("avant"); val neuf = e.optBoolean("avantX"); if (e.optBoolean("x")) continue
+            when (e.optString("k")) {
+                "course" -> if (v.optBoolean("fait")) { if (!neuf && a?.optBoolean("fait") == false) pris.add(v.optString("t")) } else if (neuf) achats.add(v.optString("t"))
+                "tache" -> if (v.optBoolean("fait")) { if (a?.optBoolean("fait") == false) r.add("Fait par $nom : " + v.optString("t")) } else if (v.optString("qui") == moi && (neuf || a?.optString("qui") != moi)) r.add("$nom te confie : " + v.optString("t")) else if (neuf) r.add("À faire à la maison : " + v.optString("t"))
+                "rdv" -> if (neuf) r.add("Nouveau rendez-vous : " + v.optString("titre"))
+                "magasin" -> if (v.optString("qui").isNotEmpty() && v.optString("qui") != moi) r.add("$nom part faire les courses. Il manque quelque chose ?")
+            }
+        }
+        if (achats.isNotEmpty()) r.add("Ajouté aux courses : " + achats.take(8).joinToString(", "))
+        if (pris.isNotEmpty()) r.add("Déjà pris : " + pris.take(8).joinToString(", "))
+        return r
     }
     fun peutDessus(c: Context) = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c)
     fun peutVeiller(c: Context) = Build.VERSION.SDK_INT < 23 || (c.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(c.packageName)
@@ -617,6 +695,24 @@ class LienMotActivity : Activity() {
 /** Fonctions appelées par la page (lien.js). */
 class LienPont(private val a: Activity) {
     private val b = Lien.boite(a)
+    private val devantOuPas = object : android.app.Application.ActivityLifecycleCallbacks {
+        override fun onActivityResumed(x: Activity) { if (x === a) Lien.devant = true }
+        override fun onActivityPaused(x: Activity) { if (x === a) Lien.devant = false }
+        override fun onActivityCreated(x: Activity, s: Bundle?) { }
+        override fun onActivityStarted(x: Activity) { }
+        override fun onActivityStopped(x: Activity) { }
+        override fun onActivitySaveInstanceState(x: Activity, s: Bundle) { }
+        override fun onActivityDestroyed(x: Activity) { }
+    }
+    init { a.application.registerActivityLifecycleCallbacks(devantOuPas) }
+    // ---------- maison commune (maison.js) ----------
+    private val fil = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(); private var bientot: java.util.concurrent.ScheduledFuture<*>? = null
+    @JavascriptInterface fun maison(): String = b.maisonEtat()
+    /** Range les changements tout de suite, puis les envoie groupés. */
+    @JavascriptInterface fun maisonPoser(json: String) { try { b.maisonPoser(JSONArray(json)) } catch (e: Exception) { return }; bientot?.cancel(false); bientot = fil.schedule({ try { b.maisonEnvoyer() } catch (e: Exception) { } }, 900, java.util.concurrent.TimeUnit.MILLISECONDS) }
+    @JavascriptInterface fun ordre(cle: String, rappel: String) { Thread { val id = try { b.ordre(cle) } catch (e: Exception) { "" }; Lien.page?.invoke("window.MAISON && MAISON.parti(" + JSONObject.quote(rappel) + "," + JSONObject.quote(id) + ")") }.start() }
+    /** Actions que ce téléphone accepte de lancer pour l'autre. Elles restent ici : seul leur nom est partagé. */
+    @JavascriptInterface fun ordresPermis(json: String) = MaisonOrdres.garder(a.applicationContext, json)
     private fun surEcran(f: () -> Unit) { a.runOnUiThread { try { f() } catch (e: Exception) { Toast.makeText(a, "Impossible sur ce téléphone.", Toast.LENGTH_LONG).show() } } }
     @JavascriptInterface fun etat(): String = JSONObject().put("relie", b.relie).put("ensemble", b.lis("autre").isNotEmpty()).put("code", b.code()).put("affichage", b.reglage("affichage", "grand")).put("verrou", b.reglage("verrou", "oui")).put("immediat", b.reglage("immediat", "oui"))
         .put("dessus", Lien.peutDessus(a)).put("batterie", Lien.peutVeiller(a)).put("notifs", Lien.peutNotifier(a)).put("erreur", b.derniereErreur).toString()
@@ -688,7 +784,7 @@ class LienPont(private val a: Activity) {
         if (ttsPret) f() else aDire = f
     }
     @JavascriptInterface fun taire() { aDire = null; try { tts?.stop() } catch (e: Exception) { } }
-    fun fermer() { try { tts?.shutdown() } catch (e: Exception) { }; tts = null }
+    fun fermer() { a.application.unregisterActivityLifecycleCallbacks(devantOuPas); Lien.devant = false; fil.shutdown(); try { tts?.shutdown() } catch (e: Exception) { }; tts = null }
 
     /** Essai complet avec les vrais relais : deux boîtes dans le même téléphone s'écrivent. Réponse par LIEN.essai(texte). */
     @JavascriptInterface fun essai() {
@@ -712,6 +808,12 @@ class LienPont(private val a: Activity) {
                 r.put("accuses", x.messages().count { it.optString("etat") == "recu" })
                 x.envoyerAttente(true); Thread.sleep(3000); y.relever(); r.put("sansDoublon", y.messages().size == 2)
                 y.marquerVu(x.messages()[0].optString("id")); r.put("vu", jusqua { x.messages().any { it.optString("etat") == "vu" } })
+                x.maisonPoser(JSONArray("[{\"id\":\"c1\",\"k\":\"course\",\"v\":{\"t\":\"Pâtes\",\"fait\":false}}]")); x.maisonEnvoyer()
+                r.put("maison", jusqua { y.maisonEtat().contains("Pâtes") })
+                y.maisonPoser(JSONArray("[{\"id\":\"c1\",\"k\":\"course\",\"v\":{\"t\":\"Pâtes\",\"fait\":true}}]")); y.maisonEnvoyer()
+                r.put("maisonRetour", jusqua { x.maisonEtat().contains("\"fait\":true") })
+                var ordre = ""; y.arrivee = { if (it.optString("genre") == "ordre") { ordre = it.optString("cle"); y.repondreOrdre(it.optString("id"), true, "ok") } }; var fait = false; x.arrivee = { if (it.optString("genre") == "ordreFait") fait = it.optBoolean("ok") }
+                x.ordre("lampe"); r.put("ordre", jusqua { fait } && ordre == "lampe")
                 y.couper(); r.put("coupe", jusqua { !x.relie } && !y.relie)
                 // relais, chacun son tour
                 for (s in Boite.SERVEURS) r.put(s, try { (URL("$s/v1/health").openConnection() as HttpURLConnection).run { connectTimeout = 10000; readTimeout = 10000; responseCode } } catch (e: Exception) { e.toString() })

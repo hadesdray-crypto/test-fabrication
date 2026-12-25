@@ -18,7 +18,7 @@
   }
   var j = new Date(); var js = j.getFullYear() + "-" + ("0" + (j.getMonth() + 1)).slice(-2) + "-" + ("0" + j.getDate()).slice(-2);
   // 0. Messages : deux boîtes s'écrivent avec les vrais relais
-  etape(function () { var fait = false; LIEN.essai = function (t) { fait = true; var r = JSON.parse(t); log("lien " + t); if (r.erreur) echec("lien " + r.erreur); ["codeFaux", "codeBon", "texte", "photo", "sansDoublon", "vu", "coupe"].forEach(function (k) { if (!r[k]) echec("lien : " + k); }); if (r.relies !== 2) echec("lien : relies " + r.relies); if (r.accuses !== 2) echec("lien : accusés " + r.accuses); }; LienNatif.essai(); attente.unshift([function () { if (!fait) echec("lien : pas de réponse"); }, 10]); }, 150000);
+  etape(function () { var fait = false; LIEN.essai = function (t) { fait = true; var r = JSON.parse(t); log("lien " + t); if (r.erreur) echec("lien " + r.erreur); ["codeFaux", "codeBon", "texte", "photo", "sansDoublon", "vu", "maison", "maisonRetour", "ordre", "coupe"].forEach(function (k) { if (!r[k]) echec("lien : " + k); }); if (r.relies !== 2) echec("lien : relies " + r.relies); if (r.accuses !== 2) echec("lien : accusés " + r.accuses); }; LienNatif.essai(); attente.unshift([function () { if (!fait) echec("lien : pas de réponse"); }, 10]); }, 150000);
   etape(function () { LIEN.ouvrir(); }, 600);
   etape(function () { if (!document.getElementById("lien")) echec("messages : page absente"); if (!App.retour() || LIEN.ouvert()) echec("messages : retour"); GUIDE.ouvrir(); }, 600);
   etape(function () { if (!App.retour()) echec("guide : retour"); log("voix du guide : " + LienNatif.voixGuide().slice(0, 120)); I.aller("accueil"); ENVERS.feler(150, 200); }, 500);

@@ -37,6 +37,7 @@
     try { localStorage.setItem(CLE, js); } catch (e) { toast("Mémoire pleine : supprime d'anciennes traductions dans Outils > Traducteur."); }
     var t = Date.now(); if (N && N.sauvegardeAuto && t - derniereCopie > 120000) { derniereCopie = t; try { N.sauvegardeAuto(js); } catch (e) { } }
     envoyerRappels();
+    if (window.App && App._apresSauver) App._apresSauver();
   }
   var annulables = []; // suppressions que l'on peut encore annuler
   charger();
@@ -1450,7 +1451,7 @@
   var App = window.App = {
     retour: retour,
     reprendreFaits: reprendreFaits,
-    ouvrirPage: function (p) { if (p === "bilan") { fermerFenetre(); aller("bilan"); } },
+    ouvrirPage: function (p) { if (p === "bilan" || p === "foyer") { fermerFenetre(); aller(p); } },
     majAuto: function () { if (!N || !N.chercherMaj || window.__autotest) return; if (!$("#fenetre").hidden) return; majAuto = true; try { N.chercherMaj(); } catch (e) { } },
     toast: toast,
     dictee: function (t) { var cb = rappelDictee; rappelDictee = null; if (cb && t) cb(String(t).trim()); },

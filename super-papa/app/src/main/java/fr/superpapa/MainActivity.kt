@@ -210,8 +210,9 @@ class MainActivity : Activity() {
     override fun onDestroy() { fenetreQuitter?.dismiss(); Voix.arreterTout(); lienPont?.fermer(); Lien.page = null; super.onDestroy() }
 
     private fun traiterIntention(i: Intent?) {
-        if (i?.getBooleanExtra("lien", false) == true || i?.getStringExtra("page") != null) { auDessusDuVerrou(false); appelerJs("window.MODE_OUTILS && MODE_OUTILS.cacher()") }
+        if (i?.getBooleanExtra("lien", false) == true || i?.getBooleanExtra("maison", false) == true || i?.getStringExtra("page") != null) { auDessusDuVerrou(false); appelerJs("window.MODE_OUTILS && MODE_OUTILS.cacher()") }
         if (i?.getBooleanExtra("lien", false) == true) { i.removeExtra("lien"); appelerJs("window.LIEN && LIEN.ouvrir()") }
+        if (i?.getBooleanExtra("maison", false) == true) { i.removeExtra("maison"); appelerJs("App.ouvrirPage && App.ouvrirPage('foyer')") }
         i?.getStringExtra("page")?.let { p -> i?.removeExtra("page"); appelerJs("App.ouvrirPage && App.ouvrirPage(" + JSONObject.quote(p) + ")") }
         if (i?.getBooleanExtra("autotest", false) == true) {
             i.removeExtra("autotest")
