@@ -1,13 +1,9 @@
 {
- "code": 12,
- "nom": "1.0.12",
- "sha256": "b69c8c6113937b76179a436e9c8dce2eca12e58a79626a187dec44d5b12dfef7",
+ "code": 14,
+ "nom": "1.0.14",
+ "sha256": "c5c276e03b96b0d4c64fb36a853c29be7c0f5049be400540fe686f11f13785c7",
  "changes": [
-  "Nouvelle section Domotique (onglet à part) : recherche automatique des appareils sur le Wi-Fi",
-  "Smart Life (Tuya) et Home Assistant reliés en une fois : tous leurs appareils importés et pilotables",
-  "Philips Hue, Shelly, WiZ, Yeelight, Tasmota, ESPHome, télé Samsung (télécommande complète), caméras, commandes web",
-  "Pièces, scènes (plusieurs appareils d'un coup) et programmations à heure fixe, même appli fermée",
-  "Google Home, Alexa, SmartThings, Xiaomi, Hue, Tapo, eWeLink, Netatmo, Kasa, Ring : ouverture en une touche et assistant vocal du téléphone"
+  "Nouvel encart « Améliorations à apporter », en bas de l'accueil et dans Réglages : écrire ses idées, les garder, les ranger et les envoyer"
  ],
- "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/super-papa-1.0.12/Super-Papa.apk"
+ "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/super-papa-1.0.14/Super-Papa.apk"
 }
