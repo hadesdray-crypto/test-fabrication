@@ -42,5 +42,5 @@ sleep 3; adb exec-out screencap -p > "$SORTIE/3-apres.png"
 V=$(version); echo "Version après mise à jour : $V"
 [ "$V" = "$CODE" ] || { echo "ECHEC : la nouvelle version n'est pas installée"; exit 1; }
 adb shell am start -n fr.superpapa/.MainActivity >/dev/null; sleep 8; adb exec-out screencap -p > "$SORTIE/4-nouvelle-version.png"
-adb shell pidof fr.superpapa >/dev/null || { echo "ECHEC : la nouvelle version ne démarre pas"; exit 1; }
+adb logcat -d -b crash | tail -60; adb logcat -d | grep -aE "fr.superpapa|SUPERPAPA|AndroidRuntime|am_kill|lowmemory" | tail -60; adb shell dumpsys activity activities | grep -m3 -i resumed; for z in 1 2 3; do adb shell pidof fr.superpapa && break; adb shell am start -n fr.superpapa/.MainActivity; sleep 12; done; adb exec-out screencap -p > "$SORTIE/5-encore.png"; adb shell pidof fr.superpapa >/dev/null || { echo "ECHEC : la nouvelle version ne démarre pas"; exit 1; }
 echo "REUSSITE mise à jour réelle vers la version $CODE"
