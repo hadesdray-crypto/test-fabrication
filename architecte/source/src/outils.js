@@ -2,7 +2,9 @@
 import { analyser, boite, calculEsc, chevauche, clamp, coinsObjet, dansPoly, dirMur, dist, infoOuv, lon, nomPiece, normaliser, nouveauNiveau, projSeg, r1, surfaces, TYPES_PIECE, uid, SOL_DEFAUT, dimsPiece, dimPiece, rectsToit, monteeToit } from "./modele.js";
 import { CATALOGUE } from "./meubles.js";
 import { SOLS, MURS } from "./matieres.js";
-export const cat = (id) => CATALOGUE.find((c) => c.id === id);
+let catPlus = null;
+export const brancherCat = (f) => (catPlus = f);
+export const cat = (id) => CATALOGUE.find((c) => c.id === id) || (catPlus && catPlus(id)) || undefined;
 export const sansAcc = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’']/g, " ");
 export function creerMeuble(type, x, y, r = 0) { const c = cat(type); if (!c) return null; return { id: uid(), type, x: r1(x), y: r1(y), r, l: c.l, p: c.p, h: c.h, alt: c.alt || 0, c1: c.c1, c2: c.c2 }; }
 const rot = (nx, ny) => { let a = (Math.atan2(-nx, ny) * 180) / Math.PI; a = Math.round(a * 10) / 10; return (a + 360) % 360; };
@@ -139,7 +141,7 @@ export function quantites(p, An, aireToit) {
     n.ouv.forEach((o) => { const f = infoOuv(o.type); if (f.rendu !== "vide") q[f.fam] += 1; }); q.escalier += n.esc.length;
   });
   q.toit = aireToit || 0; for (const k in q) q[k] = Math.round(q[k] * 10) / 10;
-  const M = {}; p.niveaux.forEach((n) => n.meubles.forEach((o) => { M[o.type] = (M[o.type] || 0) + 1; }));
+  const M = {}; p.niveaux.forEach((n) => n.meubles.forEach((o) => { const k = o.nom || o.type; M[k] = (M[k] || 0) + 1; }));
   return { q, pieces, sols, meubles: Object.entries(M).map(([t, nb]) => ({ t, nom: (cat(t) || {}).nom || t, nb })).sort((a, b) => a.nom.localeCompare(b.nom)), pots: Math.ceil((q.peinture * 2) / 10 / 10) };
 }
 const idS = (re, d) => (SOLS.find((s) => re.test(sansAcc(s.nom))) || SOLS[d]).id;
@@ -207,7 +209,7 @@ export function commande(txt, ctx) {
   const t = " " + sansAcc(txt).replace(/\s+/g, " ").trim() + " ", { p, n } = ctx, A = ctx.An[ctx.i];
   if (/\bannul/.test(t)) return { ok: 1, act: "annuler", msg: "Annulé." }; if (/\bretabli/.test(t)) return { ok: 1, act: "retablir", msg: "Rétabli." };
   if (/\b(visite|marche|promene)/.test(t)) return { ok: 1, act: "visite", msg: "Visite de l’intérieur." }; if (/\b(3d|trois d|en relief)\b/.test(t)) return { ok: 1, act: "3d", msg: "Vue en trois dimensions." }; if (/\b(vue du dessus|montre le plan|2d)\b/.test(t)) return { ok: 1, act: "2d", msg: "Plan." };
-  if (/\b(controle|verifie)/.test(t)) return { ok: 1, act: "controle", msg: "Contrôle du projet." }; if (/\b(quantites?|budget|metre)\b/.test(t) && !/\d/.test(t)) return { ok: 1, act: "budget", msg: "Quantités et budget." };
+  if (/\b(controle|verifie)/.test(t)) return { ok: 1, act: "controle", msg: "Contrôle du projet." }; if (/\b(reseaux?|electricite|tuyaux?|plomberie|cables?)\b/.test(t) && /\b(montre|voir|affiche|ou sont|trace)/.test(t)) return { ok: 1, act: "reseaux", msg: "Voici les réseaux de la maison." }; if (/\b(soleil|climat|meteo|temperature)\b/.test(t)) return { ok: 1, act: "soleil", msg: "Soleil et climat." }; if (/\b(mesure[rz]?|camera)\b/.test(t) && /\b(piece|camera|mur)\b/.test(t) && !/\d/.test(t)) return { ok: 1, act: "mesure", msg: "Mesure avec la caméra." }; if (/\b(code.?barres?|scanne[rz]?)\b/.test(t)) return { ok: 1, act: "scanner", msg: "Scannez le code-barres." }; if (/\b(normes?|regles?)\b/.test(t)) return { ok: 1, act: "normes", msg: "Normes et repères." }; if (/\b(etapes?|pas a pas|chantier|que faire|quoi faire)\b/.test(t)) return { ok: 1, act: "chantier", msg: "Le chantier pas à pas." }; if (/\b(quantites?|budget|metre)\b/.test(t) && !/\d/.test(t)) return { ok: 1, act: "budget", msg: "Quantités et budget." };
   if (/\b(ajoute|cree|monte) (un |le )?(nouvel |nouveau )?(etage|niveau)\b/.test(t)) return { ok: 1, act: "etage", msg: "Étage ajouté." };
   const trouve = () => { const k = typeP(t.replace(/ajoute[rz]?|cree[rz]?/, "")); let L = A.pieces.filter((q) => q.etiq.nom && t.includes(" " + sansAcc(q.etiq.nom) + " ")); if (!L.length && k) L = A.pieces.filter((q) => q.etiq.type === k || (k === "salon" && q.etiq.type === "sejour") || (k === "sejour" && q.etiq.type === "salon")); if (!L.length && ctx.sel && ctx.sel.t === "piece") L = A.pieces.filter((q) => q.id === ctx.sel.id); return L[0]; };
   const dim = t.match(new RegExp(N + "\\s*(?:metres?|m)?\\s*(\\d{1,2})?\\s*(?:sur|par|x|fois)\\s*" + N + "\\s*(?:metres?|m)?\\s*(\\d{1,2})?")), carre = t.match(new RegExp(N + "\\s*(?:m2|m²|metres? carres?)"));

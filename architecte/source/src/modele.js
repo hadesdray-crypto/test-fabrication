@@ -96,6 +96,10 @@ export function centrePoly(P, trous = []) {
   return best;
 }
 
+/* Notes écrites sur un mur (m.notes.g / m.notes.d, abscisse u comptée depuis la gauche du spectateur) : passage en abscisse t le long du mur, et retour. */
+export function notesEnT(m, L) { const R = []; if (!m.notes) return R; ["g", "d"].forEach((c) => (m.notes[c] || []).forEach((e) => { const t = (u) => (c === "g" ? u : L - u), x = JSON.parse(JSON.stringify(e)); if (x.pts) x.pts = x.pts.map((q) => [t(q[0]), q[1]]); if (x.u != null) x.u = t(x.u); if (x.u1 != null) { x.u1 = t(x.u1); x.u2 = t(x.u2); } const T = x.pts ? x.pts.map((q) => q[0]) : x.u != null ? [x.u] : [x.u1, x.u2]; R.push({ c, e: x, tm: T.reduce((a, b) => a + b, 0) / Math.max(1, T.length) }); })); return R; }
+export function notesDepuisT(m, L, liste) { const N = { g: [], d: [] }; liste.forEach(({ c, e }) => { const u = (t) => r1(c === "g" ? t : L - t), x = e; if (x.pts) x.pts = x.pts.map((q) => [u(q[0]), q[1]]); if (x.u != null) x.u = u(x.u); if (x.u1 != null) { x.u1 = u(x.u1); x.u2 = u(x.u2); } N[c].push(x); }); if (N.g.length || N.d.length) m.notes = N; else delete m.notes; }
+const glisserNotes = (liste, f, retourne) => liste.map(({ c, e, tm }) => { const x = e; if (x.pts) x.pts = x.pts.map((q) => [f(q[0]), q[1]]); if (x.u != null) x.u = f(x.u); if (x.u1 != null) { x.u1 = f(x.u1); x.u2 = f(x.u2); } return { c: retourne ? (c === "g" ? "d" : "g") : c, e: x, tm: f(tm) }; });
 /* ---------- mise au propre des murs : coupe aux croisements, enlève les doublons, recolle les bouts alignés ---------- */
 const memeMur = (a, b) => a.ep === b.ep && a.type === b.type && (a.etat || "") === (b.etat || "") && (a.h || 0) === (b.h || 0) && (a.mg || "") === (b.mg || "") && (a.md || "") === (b.md || "");
 export function normaliser(n) {
@@ -116,8 +120,8 @@ export function normaliser(n) {
     if (!T.length) { S.push(m); return; }
     T.sort((a, b) => a.t - b.t);
     const P = [{ t: 0, x: m.x1, y: m.y1 }]; T.forEach((q) => { if (Math.hypot(q.x - P[P.length - 1].x, q.y - P[P.length - 1].y) > 2) P.push(q); }); P.push({ t: 1, x: m.x2, y: m.y2 });
-    const mo = n.ouv.filter((o) => o.mur === m.id), mor = [];
-    for (let i = 0; i < P.length - 1; i++) mor.push(Object.assign({}, m, { id: i ? uid() : m.id, x1: P[i].x, y1: P[i].y, x2: P[i + 1].x, y2: P[i + 1].y }));
+    const mo = n.ouv.filter((o) => o.mur === m.id), mor = [], NT = notesEnT(m, L);
+    for (let i = 0; i < P.length - 1; i++) { const q = Object.assign({}, m, { id: i ? uid() : m.id, x1: P[i].x, y1: P[i].y, x2: P[i + 1].x, y2: P[i + 1].y }); delete q.notes; if (NT.length) { const t0 = P[i].t * L, t1 = P[i + 1].t * L, der = i === P.length - 2; notesDepuisT(q, t1 - t0, glisserNotes(NT.filter((x) => x.tm >= t0 && (x.tm < t1 || der)).concat(i ? [] : NT.filter((x) => x.tm < 0)), (t) => t - t0)); } mor.push(q); }
     mo.forEach((o) => { let k = 0; while (k < mor.length - 1 && o.t > P[k + 1].t * L) k++; o.mur = mor[k].id; o.t -= P[k].t * L; });
     S.push(...mor);
   });
@@ -135,8 +139,10 @@ export function normaliser(n) {
       if (ea === eb && ((a.mg || "") !== (a.md || ""))) continue;
       /* a devient le mur complet, dans son propre sens */
       const La = lon(a), Lb = lon(b), ob = eb === 1 ? [b.x2, b.y2] : [b.x1, b.y1];
+      if (a.notes || b.notes) { const na = notesEnT(a, La), nb = notesEnT(b, Lb), tous = ea === 2 ? na.concat(eb === 1 ? glisserNotes(nb, (t) => La + t) : glisserNotes(nb, (t) => La + Lb - t, true)) : glisserNotes(na, (t) => t + Lb).concat(eb === 2 ? nb : glisserNotes(nb, (t) => Lb - t, true)); delete a.notes; a.__notes = tous; }
       if (ea === 2) { n.ouv.forEach((o) => { if (o.mur === b.id) { o.mur = a.id; o.t = La + (eb === 1 ? o.t : Lb - o.t); } }); a.x2 = ob[0]; a.y2 = ob[1]; }
       else { n.ouv.forEach((o) => { if (o.mur === a.id) o.t += Lb; else if (o.mur === b.id) { o.mur = a.id; o.t = eb === 2 ? o.t : Lb - o.t; } }); a.x1 = ob[0]; a.y1 = ob[1]; }
+      if (a.__notes) { notesDepuisT(a, lon(a), a.__notes); delete a.__notes; }
       M.splice(M.indexOf(b), 1); fini = false; break;
     }
   }

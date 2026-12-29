@@ -4,6 +4,7 @@ import { dessinerSymbole } from "./meubles.js";
 import { couleurDe } from "./matieres.js";
 import { collerMur, creerMeuble, poserOuv, solDe } from "./outils.js";
 import { REG } from "./stock.js";
+import { dessusModele, estPerso } from "./modeles3d.js";
 export const THEMES_PLAN = {
   atelier: { fond: "#f6f3ec", grille: "#e6e0d2", grille2: "#d6cdb9", mur: "#26313d", cloison: "#4d5a67", trait: "#26313d", cote: "#8a5a34", nom: "#1d2731", sel: "#c2571a", aide: "#1f7a8c", ombre: "#9aa3ab", voisin: "#ddd6c8", terrain: "#dfe6cf" },
   nuit: { fond: "#131a22", grille: "#1d2732", grille2: "#293645", mur: "#e8dcc3", cloison: "#b9ad95", trait: "#e8dcc3", cote: "#e0a368", nom: "#f4eee0", sel: "#ff9a4d", aide: "#5ec5d6", ombre: "#56626f", voisin: "#222d38", terrain: "#1a2a22", sombre: 1 },
@@ -42,7 +43,7 @@ export function dessinerNiveau(g, p, i, An, T, o) {
   A.pieces.forEach((q) => { g.beginPath(); chemin(g, q.pts); q.trous.forEach((t) => chemin(g, t)); const c = o.sols ? couleurDe(solDe(q)) : (TYPES_PIECE[q.etiq.type] || TYPES_PIECE.piece).coul; g.globalAlpha = T.sombre ? 0.28 : o.fondVu ? 0.45 : 0.85; g.fillStyle = c; g.fill("evenodd"); g.globalAlpha = 1; if (q.etiq.type === "vide") { const [a, b, c2, d] = boite(q.pts); g.strokeStyle = T.ombre; g.lineWidth = 1; g.beginPath(); g.moveTo(a, b); g.lineTo(c2, d); g.moveTo(c2, b); g.lineTo(a, d); g.stroke(); } });
   if (o.escBas && i) p.niveaux[i - 1].esc.forEach((e) => { g.globalAlpha = 0.6; dessinerEsc(g, e, T, e.nb || 15); g.globalAlpha = 1; });
   n.esc.forEach((e) => dessinerEsc(g, e, T, e.nb || 15));
-  if (o.meubles !== false) n.meubles.slice().sort((a, b) => a.alt - b.alt).forEach((m) => { g.save(); g.translate(m.x, m.y); g.rotate((m.r * Math.PI) / 180); if (m.miroir) g.scale(-1, 1); if (m.alt > 130) g.globalAlpha = 0.65; try { dessinerSymbole(g, Object.assign({}, m, { trait: T.trait, ep: Math.max(1, 0.9 / k), remplissage: T.sombre ? "#ffffff1c" : "#fffdf8" })); } catch (e) { g.strokeRect(-m.l / 2, -m.p / 2, m.l, m.p); } g.restore(); });
+  if (o.meubles !== false) n.meubles.slice().sort((a, b) => a.alt - b.alt).forEach((m) => { g.save(); g.translate(m.x, m.y); g.rotate((m.r * Math.PI) / 180); if (m.miroir) g.scale(-1, 1); if (m.alt > 130) g.globalAlpha = 0.65; const dm = estPerso(m.type) ? dessusModele(m.type.slice(6)) : null; if (dm) { g.drawImage(dm, -m.l / 2, -m.p / 2, m.l, m.p); g.strokeStyle = T.trait; g.lineWidth = Math.max(1, 0.9 / k); g.setLineDash([4 / k, 3 / k]); g.strokeRect(-m.l / 2, -m.p / 2, m.l, m.p); g.setLineDash([]); } else try { dessinerSymbole(g, Object.assign({}, m, { trait: T.trait, ep: Math.max(1, 0.9 / k), remplissage: T.sombre ? "#ffffff1c" : "#fffdf8" })); } catch (e) { g.strokeRect(-m.l / 2, -m.p / 2, m.l, m.p); } g.restore(); });
   n.murs.forEach((m) => { const G = A.G[m.id]; if (!G) return; g.beginPath(); chemin(g, G.poly); g.fillStyle = o.travaux && m.etat === "demolir" ? "#e8c21f" : o.travaux && m.etat === "creer" ? "#c8332b" : m.type === "ext" || m.type === "porteur" ? T.mur : T.cloison; if (m.type === "muret") g.globalAlpha = 0.45; g.fill(); g.strokeStyle = g.fillStyle; g.lineWidth = 0.6; g.stroke(); g.globalAlpha = 1; });
   n.ouv.forEach((v) => { const m = n.murs.find((q) => q.id === v.mur); if (!m) return; const d = dirMur(m); g.save(); g.translate(m.x1 + d[0] * v.t, m.y1 + d[1] * v.t); g.rotate(Math.atan2(d[1], d[0])); symboleOuv(g, v, m.ep, T); g.restore(); });
   if (o.cotes) coter(g, n, A, T, k);
@@ -85,9 +86,11 @@ export class Plan {
     [[k > 0.35 ? 50 : 0, T.grille], [k > 0.12 ? 100 : 0, T.grille], [500, T.grille2]].forEach(([s, c]) => { if (!s) return; g.strokeStyle = c; g.lineWidth = 1; g.beginPath(); const [a, b] = this.versPlan(0, 0), [e, f] = this.versPlan(this.w, this.h); for (let x = Math.ceil(a / s) * s; x < e; x += s) { const X = Math.round(x * k + this.ox) + 0.5; g.moveTo(X, 0); g.lineTo(X, this.h); } for (let y = Math.ceil(b / s) * s; y < f; y += s) { const Y = Math.round(y * k + this.oy) + 0.5; g.moveTo(0, Y); g.lineTo(this.w, Y); } g.stroke(); });
     g.setTransform(this.d * k, 0, 0, this.d * k, this.d * this.ox, this.d * this.oy);
     if (p.lieu && REG.exterieur && this.app.i === 0) { if (p.lieu.parcelle) { g.beginPath(); chemin(g, p.lieu.parcelle.pts); g.fillStyle = T.terrain; g.globalAlpha = 0.6; g.fill(); g.globalAlpha = 1; g.strokeStyle = T.aide; g.lineWidth = 2 / k; g.setLineDash([12 / k, 5 / k]); g.stroke(); g.setLineDash([]); } (p.lieu.voisins || []).forEach((v) => { g.beginPath(); chemin(g, v.pts); g.fillStyle = T.voisin; g.fill(); g.strokeStyle = T.ombre; g.lineWidth = 1 / k; g.stroke(); }); }
+    if (this.app.dessinDessous) { g.save(); this.app.dessinDessous(g, T, k); g.restore(); }
     if (n.fond && !n.fond.cache) { const im = this.app.image(n.fond.id); if (im) { g.globalAlpha = n.fond.op ?? 0.55; g.drawImage(im, n.fond.x, n.fond.y, n.fond.l, n.fond.h); g.globalAlpha = 1; } }
     if (this.app.i > 0) { const b = p.niveaux[this.app.i - 1], B = this.app.An[this.app.i - 1]; g.globalAlpha = 0.28; b.murs.forEach((m) => { const G = B.G[m.id]; if (!G) return; g.beginPath(); chemin(g, G.poly); g.fillStyle = T.ombre; g.fill(); }); g.globalAlpha = 1; }
     dessinerNiveau(g, p, this.app.i, this.app.An, T, { k, cotes: REG.cotes, meubles: REG.meubles, noms: REG.noms, sols: 0, travaux: this.app.travaux, fondVu: n.fond && !n.fond.cache, escBas: 1 });
+    if (this.app.dessinPlus) { g.save(); this.app.dessinPlus(g, T, k); g.restore(); }
     this.selection(g, T, k, n, A); this.apercu(g, T, k);
     g.setTransform(this.d, 0, 0, this.d, 0, 0); this.boussole(g, T, p); this.loupe(g, T);
   }

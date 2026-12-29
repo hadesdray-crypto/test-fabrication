@@ -25,6 +25,7 @@ import android.util.Log
 import android.webkit.ConsoleMessage
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -59,6 +60,8 @@ private const val CHOIX = 41
 private const val DICTEE = 42
 private const val ENREGISTRER = 43
 private const val POSITION = 9
+private const val CAMERA = 10
+private const val ACCES = 11
 
 // Mon Architecte : la page est dans l'appli (assets/www). Ce fichier est la coque : WebView et pont « Natif ».
 class MainActivity : Activity() {
@@ -74,6 +77,8 @@ class MainActivity : Activity() {
     private var photoEnCours: File? = null
     private var rappelPosition: GeolocationPermissions.Callback? = null
     private var originePosition = ""
+    private var demandeCamera: PermissionRequest? = null
+    private var photoApresAccord = false
     @Volatile private var aEnregistrer: File? = null
 
     private var tts: TextToSpeech? = null
@@ -120,6 +125,14 @@ class MainActivity : Activity() {
         creerPage()
 
         if (etat == null) File(cacheDir, "maj").listFiles()?.forEach { it.delete() }
+        // au tout premier lancement, les accès sont demandés une seule fois (caméra pour mesurer, position pour « ici ») ; ensuite, plus jamais d'office
+        val reglages = getSharedPreferences("coque", MODE_PRIVATE)
+        if (etat == null && !essaiDemande && !reglages.getBoolean("accesDemandes", false)) {
+            reglages.edit().putBoolean("accesDemandes", true).apply()
+            val manque = arrayOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+            if (manque.isNotEmpty()) cadre.postDelayed({ if (!isFinishing) requestPermissions(manque.toTypedArray(), ACCES) }, 1200)
+        }
         cadre.postDelayed({ if (!essaiDemande && !essaiLance) verifierMaj(false) }, 4000)
     }
 
@@ -138,6 +151,7 @@ class MainActivity : Activity() {
         s.allowFileAccess = false // file:///android_asset reste lisible
         s.allowUniversalAccessFromFileURLs = true // la page interroge les services en ligne (cadastre, etc.)
         s.setGeolocationEnabled(true)
+        s.mediaPlaybackRequiresUserGesture = false // l'image de la caméra démarre seule (mesure, code-barres)
         w.addJavascriptInterface(Pont(), "Natif")
 
         w.webViewClient = object : WebViewClient() {
@@ -176,22 +190,29 @@ class MainActivity : Activity() {
                     requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), POSITION)
                 }
             }
+            // La page demande la caméra (mesure d'une pièce, code-barres) : seulement l'image, seulement pour la page de l'appli.
+            override fun onPermissionRequest(r: PermissionRequest) {
+                runOnUiThread {
+                    val video = r.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+                    if (!video || !r.origin.toString().startsWith("file://")) { r.deny(); return@runOnUiThread }
+                    if (cameraAutorisee()) r.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+                    else {
+                        demandeCamera?.deny()
+                        demandeCamera = r
+                        requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA)
+                    }
+                }
+            }
+            override fun onPermissionRequestCanceled(r: PermissionRequest) { if (demandeCamera == r) demandeCamera = null }
             override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
                 rappelFichiers?.onReceiveValue(null)
                 rappelFichiers = cb
                 photoEnCours = null
                 // « Prendre une photo » : l'appareil photo du téléphone ; s'il manque, on passe au choix d'un fichier
                 if (p.isCaptureEnabled) {
-                    try {
-                        val f = File(File(cacheDir, "partage").apply { mkdirs() }, "photo-" + System.currentTimeMillis() + ".jpg")
-                        val u = adresseFichier(f)
-                        val a = Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, u)
-                            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        a.clipData = ClipData.newRawUri("", u)
-                        photoEnCours = f
-                        startActivityForResult(a, CHOIX)
-                        return true
-                    } catch (e: Exception) { photoEnCours = null }
+                    // l'appli déclare la caméra : Android exige l'accord avant d'ouvrir l'appareil photo
+                    if (!cameraAutorisee()) { photoApresAccord = true; requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA); return true }
+                    if (lancerPhoto()) return true
                 }
                 val types = p.acceptTypes?.filter { it.contains("/") } ?: emptyList()
                 val i = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(if (types.size == 1) types[0] else "*/*")
@@ -230,12 +251,39 @@ class MainActivity : Activity() {
         try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (e: Exception) { message("Aucune application pour ouvrir ce lien.") }
     }
 
+    private fun cameraAutorisee(): Boolean = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+    private fun lancerPhoto(): Boolean = try {
+        val f = File(File(cacheDir, "partage").apply { mkdirs() }, "photo-" + System.currentTimeMillis() + ".jpg")
+        val u = adresseFichier(f)
+        val a = Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, u)
+            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        a.clipData = ClipData.newRawUri("", u)
+        photoEnCours = f
+        startActivityForResult(a, CHOIX)
+        true
+    } catch (e: Exception) { photoEnCours = null; false }
+
     private fun positionAutorisee(): Boolean =
         checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
         checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
+        if (code == CAMERA) {
+            val oui = cameraAutorisee()
+            demandeCamera?.let { if (oui) it.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else it.deny() }
+            demandeCamera = null
+            if (photoApresAccord) {
+                photoApresAccord = false
+                if (!(oui && lancerPhoto())) {
+                    rappelFichiers?.onReceiveValue(null)
+                    rappelFichiers = null
+                    if (!oui) message("Sans l'appareil photo, choisissez une image déjà enregistrée.")
+                }
+            }
+            return
+        }
         if (code != POSITION) return
         rappelPosition?.invoke(originePosition, positionAutorisee(), false)
         rappelPosition = null

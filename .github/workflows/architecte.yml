@@ -68,7 +68,7 @@ jobs:
           ram-size: 4096M
           heap-size: 512M
           cores: 3
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           script: bash architecte/outils/tester-emulateur.sh "${{ matrix.nom }}" Mon-Architecte.apk
       - uses: actions/upload-artifact@v4
         if: always()

@@ -250,6 +250,8 @@ a('compteur', 'Compteur électrique', 22, 14, 34, '#cddc4a', NOIR, 'compteur', '
 a('detecteur-fumee', 'Détecteur de fumée', 12, 12, 5, BLANC, '#d8432f', 'detecteur', 'detecteur-fumee securite', PLAF(5));
 a('vmc', 'Bouche VMC', 16, 16, 4, BLANC, GRIS, 'vmc', 'vmc ventilation', PLAF(4));
 a('caisson-vmc', 'Caisson VMC (combles)', 50, 40, 30, GRIS, '#c9ccce', 'caissonVmc', 'vmc caisson ventilation', LIBRE);
+a('arrivee-eau', 'Arrivée d’eau et compteur', 24, 14, 30, '#3f7fd0', NOIR, 'arriveeEau', 'eau arrivee compteur vanne robinet', AP(25));
+a('regard-egout', 'Regard des eaux usées', 40, 40, 6, GRIS, NOIR, 'regardEgout', 'egout regard evacuation sortie tout-a-l-egout', LIBRE);
 a('grille-aeration', 'Grille d’aération', 30, 3, 15, BLANC, GRIS, 'grille', 'grille aeration ventilation', AP(220));
 
 cat('exterieur');
@@ -3174,6 +3176,10 @@ Y.bureauAngle = (S, x, z) => { const pr = Math.min(70, z * 1.1, x * 1.1); S.p([[
 Y.ordinateur = (S, x, z) => { S.r(-x, -z + 8, x, -z + 11); S.r(-x + 8, z - 15, x - 16, z, 2); S.e(x - 7, z - 7, 3.2, 5); };
 Y.imprimante = (S, x, z) => { S.r(-x, -z, x, z - 6, 3); S.r(-x * 0.6, z - 8, x * 0.6, z, 1); S.r(-x * 0.6, -z, x * 0.6, -z + 9, 1); };
 
+F.arriveeEau = (B, l, p, h, c1, c2) => F.compteur(B, l, p, h, c1, c2);
+F.regardEgout = (B, l, p, h, c1, c2) => { B.b(-l / 2, l / 2, 0, h * 0.6, -p / 2, p / 2, laque(c1), 2); B.b(-l * 0.38, l * 0.38, h * 0.6, h, -p * 0.38, p * 0.38, laque(c2), 2); };
+Y.arriveeEau = (S, x, z) => { S.r(-x, -z, x, z); S.texte('EAU', 0, 0, Math.min(z * 1.1, 8)); };
+Y.regardEgout = (S, x, z) => { S.r(-x, -z, x, z); S.r(-x * 0.7, -z * 0.7, x * 0.7, z * 0.7); S.l(-x * 0.7, -z * 0.7, x * 0.7, z * 0.7); };
 export function dessinerSymbole(ctx, m) {
   const d = PAR_ID.get(m.type);
   const x = (m.l || d?.l || 60) / 2, z = (m.p || d?.p || 60) / 2;
