@@ -356,7 +356,8 @@ export function scanner(U) {
 
     const panneau = (texte, relancer) => {
       video.classList.add('cache'); cadre.classList.add('cache'); btLampe.classList.add('cache');
-      vide.replaceChildren(h('p', {}, texte));
+      vide.textContent = '';
+      vide.appendChild(h('p', {}, texte));
       if (relancer) vide.appendChild(U.bt(relancer, () => demarrer()));
       vide.classList.remove('cache');
     };

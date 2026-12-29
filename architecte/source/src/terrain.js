@@ -86,9 +86,12 @@ export function soleil(date, lat, lng) {
   return { az: (a / r + 360) % 360, h: h / r };
 }
 /* Course du jour : un point toutes les 10 minutes, lever, coucher, point le plus haut. */
+/* Les heures sont celles de la maison (heure de France, ou de l’outre-mer), même si le téléphone est réglé sur un autre pays. */
+export function fuseau(lat, lng) { if (lat > 41 && lat < 52 && lng > -6 && lng < 10) return "Europe/Paris"; if (lat < -20 && lat > -22 && lng > 55 && lng < 56) return "Indian/Reunion"; if (lat < -12 && lat > -13.5 && lng > 44.5 && lng < 45.5) return "Indian/Mayotte"; if (lat > 15.5 && lat < 16.6 && lng < -60.9 && lng > -62) return "America/Guadeloupe"; if (lat > 14.3 && lat < 15 && lng < -60.7 && lng > -61.3) return "America/Martinique"; if (lat > 2 && lat < 6 && lng < -51 && lng > -55) return "America/Cayenne"; return null; }
+export function decalage(date, tz) { if (!tz) return 0; try { const la = new Date(date.toLocaleString("en-US", { timeZone: tz })), ici = new Date(date.toLocaleString("en-US")), d = Math.round((la - ici) / 60000); return isFinite(d) ? d : 0; } catch (e) { return 0; } }
 export function courseSoleil(jour, lat, lng) {
-  const d0 = new Date(jour); d0.setHours(0, 0, 0, 0); const P = []; let lever = null, coucher = null, haut = { h: -90 }, av = null;
-  for (let m = 0; m <= 1440; m += 10) { const d = new Date(d0.getTime() + m * 60000), s = soleil(d, lat, lng); s.m = m; P.push(s); if (av && av.h <= 0 && s.h > 0) lever = m - (10 * s.h) / (s.h - av.h); if (av && av.h > 0 && s.h <= 0) coucher = m - 10 + (10 * av.h) / (av.h - s.h); if (s.h > haut.h) haut = s; av = s; }
+  const d0 = new Date(jour); d0.setHours(12, 0, 0, 0); const dec = decalage(d0, fuseau(lat, lng)); d0.setHours(0, 0, 0, 0); d0.setTime(d0.getTime() - dec * 60000); const P = []; let lever = null, coucher = null, haut = { h: -90 }, av = null;
+  for (let m = 0; m <= 1440; m += 10) { const d = new Date(d0.getTime() + m * 60000), s = soleil(d, lat, lng); s.m = m; P.push(s); const B = 0.833, hs = s.h + B, ha = av ? av.h + B : 0; if (av && ha <= 0 && hs > 0) lever = m - (10 * hs) / (hs - ha); if (av && ha > 0 && hs <= 0) coucher = m - 10 + (10 * ha) / (ha - hs); if (s.h > haut.h) haut = s; av = s; }
   return { pts: P, lever, coucher, haut, duree: lever != null && coucher != null ? coucher - lever : haut.h > 0 ? 1440 : 0 };
 }
 export const heure = (m) => { if (m == null) return "—"; m = Math.round(m); return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0"); };
