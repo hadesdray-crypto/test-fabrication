@@ -1,0 +1,117 @@
+name: Mon Architecte
+
+on:
+  push:
+    branches: [main]
+    paths: ["architecte/**", "!architecte/version.json", ".github/workflows/architecte.yml"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: architecte
+  cancel-in-progress: true
+
+jobs:
+  fabrication:
+    name: Fabrication de l'APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - name: Fabriquer
+        working-directory: architecte
+        env:
+          NUMERO_VERSION: ${{ github.run_number }}
+        run: |
+          test -f app/src/main/assets/www/index.html || { echo "La page www/index.html manque"; exit 1; }
+          gradle assembleRelease --no-daemon --console=plain
+      - name: Ranger l'APK
+        run: cp architecte/app/build/outputs/apk/release/app-release.apk Mon-Architecte.apk && ls -la Mon-Architecte.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: Mon-Architecte.apk }
+
+  appareils:
+    name: Téléphone virtuel ${{ matrix.nom }}
+    needs: fabrication
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: "android15-pixel7", api: 35, cible: google_apis, profil: "pixel_7" }
+          - { nom: "android13-petit-nexus5", api: 33, cible: google_apis, profil: "Nexus 5" }
+          - { nom: "android11-tablette-nexus10", api: 30, cible: google_apis, profil: "Nexus 10" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Essai
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.cible }}
+          arch: x86_64
+          profile: ${{ matrix.profil }}
+          disable-animations: true
+          ram-size: 4096M
+          heap-size: 512M
+          cores: 3
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash architecte/outils/tester-emulateur.sh "${{ matrix.nom }}" Mon-Architecte.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "captures-${{ matrix.nom }}", path: captures }
+
+  publication:
+    name: Publication et rapport
+    needs: [fabrication, appareils]
+    if: ${{ !cancelled() && needs.fabrication.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: tout }
+      - name: Captures dans la branche architecte-captures
+        run: |
+          mkdir -p /tmp/cap && cp -r tout/captures-*/* /tmp/cap/ 2>/dev/null || true
+          find /tmp/cap -name 'logcat-complet.txt' -delete
+          for f in /tmp/cap/*/journal.txt; do
+            if [ -f "$f" ]; then echo "===== $(basename "$(dirname "$f")")"; cat "$f"; fi
+          done > /tmp/journal.txt
+          mv /tmp/journal.txt /tmp/cap/journal.txt
+          cd /tmp/cap && git init -q && git checkout -q -b architecte-captures && git add -A
+          git -c user.name="Fabrication" -c user.email="noreply@github.com" commit -qm "Captures ${{ github.run_number }}" || true
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" architecte-captures
+      - name: Publier l'APK si tous les essais sont bons
+        if: needs.appareils.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=${{ github.run_number }}
+          cp tout/apk/Mon-Architecte.apk Mon-Architecte.apk
+          gh release create "architecte-1.0.$N" Mon-Architecte.apk --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Mon Architecte 1.0.$N" --notes "Application Mon Architecte. Installer Mon-Architecte.apk."
+          SHA=$(sha256sum Mon-Architecte.apk | cut -d' ' -f1)
+          python3 - "$N" "$SHA" <<'PY'
+          import json, sys
+          n, sha = sys.argv[1], sys.argv[2]
+          ch = json.load(open("architecte/changements.json", encoding="utf-8"))
+          v = {"code": int(n), "nom": "1.0." + n, "sha256": sha, "changes": ch,
+               "apk": "https://github.com/hadesdray-crypto/test-fabrication/releases/download/architecte-1.0." + n + "/Mon-Architecte.apk"}
+          json.dump(v, open("architecte/version.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          PY
+          git add architecte/version.json
+          git -c user.name="Fabrication" -c user.email="noreply@github.com" commit -qm "Mon Architecte 1.0.$N publiée [skip ci]"
+          git pull --rebase -q origin main
+          git push
