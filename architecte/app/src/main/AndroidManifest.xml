@@ -8,6 +8,8 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <!-- demandée seulement quand on mesure une pièce ou qu'on lit un code-barres avec la caméra -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- petite vibration quand un code-barres est lu -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <queries>
