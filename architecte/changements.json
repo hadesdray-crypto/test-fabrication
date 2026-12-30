@@ -1,8 +1,4 @@
-["Dessinez votre maison au doigt, à partir de votre adresse, d'un modèle, d'une photo de plan, de vos mesures ou avec la caméra.",
-"Tasseau, le chef de chantier, explique chaque écran et guide le chantier étape par étape. Sa voix et son nom se choisissent dans les réglages.",
-"Vue en relief, visite à pied, soleil heure par heure, photos, meubles, matières, toits, escaliers, lumières réglables.",
-"Réseaux de la maison : électricité, eau, évacuations, chauffage et ventilation, visibles à travers les murs ; pose d'office ; consommation.",
-"Rue et réseaux, branchements supposés, climat sur dix ans, catastrophes naturelles passées, photo aérienne ancienne.",
-"Écrire, dessiner et mesurer sur les murs vus de face. Mesurer une pièce avec la caméra, ou une longueur sur une photo.",
-"Vos objets en trois dimensions (fichiers .glb, .gltf, .obj, .stl) et vos produits retrouvés par leur code-barres.",
-"Normes et repères, contrôle du projet, quantités et budget, plans à l'échelle et brouillon de dossier de mairie."]
+["Rue et réseaux : les câbles électriques d'Enedis s'affichent de nouveau (leur site de données a changé).",
+"Le branchement électrique part du câble connu le plus proche ; la rue retenue est une rue qui porte un nom.",
+"Par l'adresse : la carte montre le bâtiment en entier, le nombre de niveaux suit la hauteur, la parcelle est mieux trouvée.",
+"Catastrophes naturelles rangées de la plus récente à la plus ancienne."]

@@ -12,6 +12,8 @@ export async function lire(url) {
     return j;
   } catch (e) { if (d) return d.j; throw e; }
 }
+/* Plusieurs serveurs pour la même question : une seule tentative chacun, sans insister (les serveurs partagés bloquent ceux qui relancent tout de suite). */
+export async function lireCascade(urls, ms = 12000) { for (const u of urls) { const m = MEM.get(u); if (m && Date.now() - m.t < TTL) return m.j; } let err = null; for (const u of urls) { try { const j = await un(u, ms); MEM.set(u, { t: Date.now(), j }); return j; } catch (e) { err = e; } } throw err || new Error("aucun serveur"); }
 const G = "https://data.geopf.fr/", wfs = (t, pt, r, n) => `${G}wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=${t}&COUNT=${n}&OUTPUTFORMAT=application/json&CQL_FILTER=${encodeURIComponent(`DWITHIN(geometrie,POINT(${pt[1]} ${pt[0]}),${r},meters)`)}`;
 export async function chercherAdresse(q) {
   const j = await lire(`${G}geocodage/search?q=${encodeURIComponent(q)}&limit=6`);
@@ -46,8 +48,12 @@ export async function batiments(a) {
   if (off.length) { choix = off[0]; pourquoi = "Bâtiment rattaché officiellement à cette adresse."; }
   if (!choix && parcelle) { const L = vrais.filter((b) => { const [x0, y0, x1, y1] = boite(b.pts); let n = 0, k = 0; for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) { const x = x0 + ((i + 0.5) * (x1 - x0)) / 10, y = y0 + ((j + 0.5) * (y1 - y0)) / 10; if (dansPoly(b.pts, x, y)) { n++; if (dansPoly(parcelle.pts, x, y)) k++; } } return n && k / n > 0.5; }).sort((x, y) => y.s - x.s); if (L.length) { choix = L[0]; pourquoi = L.length === 1 ? "Seul bâtiment de la parcelle." : "Plus grand bâtiment de la parcelle : vérifiez sur la photo."; } }
   if (!choix) { choix = (vrais.length ? vrais : B).slice().sort((x, y) => x.d - y.d)[0] || null; pourquoi = "Bâtiment le plus proche de l’adresse : vérifiez sur la photo."; }
+  /* le point de l’adresse tombe parfois sur le trottoir : la parcelle est alors cherchée sous le bâtiment choisi */
+  if (!parcelle && choix) { try { parcelle = await parcelleA(o, pointDedans(choix.pts)); } catch (e) { parcelle = null; } }
   return { o, liste: B, choix: choix ? choix.id : null, pourquoi, parcelle };
 }
+/* Un point sûrement à l’intérieur du contour (le centre d’un bâtiment en U est dehors). */
+function pointDedans(P) { const [x0, y0, x1, y1] = boite(P), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; let b = null; for (let i = 0; i < 14; i++) for (let j = 0; j < 14; j++) { const x = x0 + ((i + 0.5) * (x1 - x0)) / 14, y = y0 + ((j + 0.5) * (y1 - y0)) / 14; if (!dansPoly(P, x, y)) continue; const d = (x - cx) ** 2 + (y - cy) ** 2; if (!b || d < b.d) b = { d, q: [x, y] }; } return b ? b.q : [cx, cy]; }
 const parc = (f, o) => { const q = f.properties || {}, P = polys(f.geometry).map((p) => net(p[0], o)).sort((a, b) => aireSignee(b) - aireSignee(a))[0]; return P ? { idu: q.idu || "", section: q.section || "", numero: q.numero || "", commune: q.nom_com || "", contenance: q.contenance || null, pts: P } : null; };
 export async function parcelleA(o, m) { const j = await lire("https://apicarto.ign.fr/api/cadastre/parcelle?geom=" + encodeURIComponent(JSON.stringify({ type: "Point", coordinates: versLL(o, m) }))); const f = j.features && j.features[0]; return f ? parc(f, o) : null; }
 /* Photo aérienne ou plan (carré de « cote » mètres), renvoie un blob. */
@@ -59,7 +65,7 @@ export async function imageIGN(o, cote, couche = "ORTHOIMAGERY.ORTHOPHOTOS", px 
 }
 /* Fiche complète : chaque ligne garde sa source. */
 export async function fiche(a, b, parcelle, centre) {
-  const L = []; const add = (sec, l, v, s, u) => { if (v != null && v !== "") L.push({ sec, l, v: typeof v === "string" ? v.replace(/(\d)\.(\d+ m\b)/, "$1,$2") : String(v), s, u: u || "" }); };
+  const L = []; const add = (sec, l, v, s, u) => { if (v != null && v !== "" && !/^ind[eé]termin/i.test(String(v))) L.push({ sec, l, v: typeof v === "string" ? v.replace(/(\d)\.(\d+ m\b)/, "$1,$2") : String(v), s, u: u || "" }); };
   const ll = { type: "Point", coordinates: centre };
   if (a) add("Adresse", "Adresse", a.nom, "Base adresse nationale");
   if (parcelle) { add("Adresse", "Référence cadastrale", parcelle.idu, "Cadastre"); add("Adresse", "Section et numéro", [parcelle.section, parcelle.numero].filter(Boolean).join(" "), "Cadastre"); add("Adresse", "Surface du terrain", parcelle.contenance ? parcelle.contenance + " m²" : Math.round(aireSignee(parcelle.pts)) + " m² (mesurée sur le plan)", "Cadastre"); }
